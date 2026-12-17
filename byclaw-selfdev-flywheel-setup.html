@@ -80,7 +80,7 @@
   <li><input type="checkbox"><span><b>验证集群</b>：ACS 测试集群上已经按 <code>byclaw-pr-verify-v5/OPERATIONS.md</code> 完成一次性设置（命名空间 <code>byclaw-pr-system</code>、reviewer 身份、模板 secret、GitHub 令牌 secret），并且拿到了 reviewer kubeconfig。</span></li>
   <li><input type="checkbox"><span><b>网络</b>：新环境里的 MicroVM 能访问验证集群的 API、GitHub、阿里云镜像源。这一条第 5 步体检时会实测；生产集群和测试集群不在同一个 VPC 时最容易卡在这里。</span></li>
   <li><input type="checkbox"><span><b>GitHub 令牌</b>：能读写 <code>{{REPO}}</code> 的 Contents、Issues、Pull requests。建议用机器人账号的细粒度令牌；如果用个人令牌，飞轮开的 issue 和 PR 都会以这个人的名义出现。</span></li>
-  <li><input type="checkbox"><span><b>数据不丢</b>：正式环境的数据库本身有持久化。PR 环境的数据库没有持久盘，必须加备份（见 2.4）。</span></li>
+  <li><input type="checkbox"><span><b>数据不丢</b>：正式环境的数据库本身有持久化。PR 环境的数据库没有持久盘，必须加备份（见 2.5）。</span></li>
 </ul>
 
 <h2 id="platform">2. 平台侧（每个环境做一次）</h2>
@@ -99,7 +99,13 @@
 <h3>2.3 <span class="who admin">管理员</span> 模型协议</h3>
 <p>给研发助手用的模型，确认 <code>model_protocol = Anthropic</code>，并且 <code>in_params</code> 里有 <code>"providerName": "Anthropic"</code>。改了之后同样要清 Redis 里这个模型的缓存（<code>byai:aimodel:config</code> 里对应的字段），或者直接重启 BE。</p>
 
-<h3>2.4 <span class="who admin">管理员</span> 数据库备份（只有 PR 环境需要）</h3>
+<h3>2.4 <span class="who admin">管理员</span> GitHub 状态标签（每个仓库一次）</h3>
+<p>飞轮的台账以 GitHub 标签为准，多个环境共用。仓库里已有就跳过：</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl>for l in "flywheel:queued|0e8a16|飞轮：已批准，等待自动修复" "flywheel:working|1d76db|飞轮：已被某个环境认领，正在处理" "flywheel:review|5319e7|飞轮：修复已验证，PR 等人审查和合并" "flywheel:blocked|d93f0b|飞轮：卡住了，等人回答或接手" "flywheel:stop|b60205|飞轮：人工叫停，不要再自动处理"; do
+  IFS="|" read -r n c d &lt;&lt;&lt; "$l"; gh label create "$n" -R {{REPO}} --color "$c" --description "$d" --force
+done</pre></div>
+
+<h3>2.5 <span class="who admin">管理员</span> 数据库备份（只有 PR 环境需要）</h3>
 <p>PR 环境的数据库没挂持久盘，所以加一个每天凌晨的备份任务。集群里没有默认存储类，必须显式写 <code>alicloud-disk-essd</code>：</p>
 <div class="box"><button class="copy">复制</button><pre data-tpl>NS={{HUB_NS}}; R={{HUB_RELEASE}}
 cat &lt;&lt;YAML | kubectl apply -f -
@@ -140,7 +146,7 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.1 建员工</b>：用 <code>{{ACCOUNT}}</code> 登录，新建个人数字员工「{{EMP_NAME}}」。人设写：「你是研发助手。在 {{REPO}} 上完成研发任务：定位问题，只改必要的文件，运行相关测试，按约定开草稿 PR 并验证。」记下员工 ID，填到参数表里，然后请管理员做 2.2。</span></li>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.2 选模型</b>：员工的默认模型选 2.3 那个 Anthropic 协议模型。注意：定时任务发起的会话不会指定模型，用的就是这里的默认模型。</span></li>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.3 个人参数</b>：在「个人参数」里加两项：<code>GH_TOKEN</code>（GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>（reviewer kubeconfig 的单行 base64，用 <code>base64 -w0 &lt;文件&gt;</code> 生成）。Claude Code 的 Bash 能读到个人参数，只有 <code>ANTHROPIC_*</code>、<code>CLAUDE_*</code> 这类保留名会被过滤掉。</span></li>
-  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.4 装技能</b>：导入 <code>byclaw-pr-verify-v5-skill.zip</code>，装到这个员工上。同名技能已经存在的话导入会失败，这时改个名字再导入，并把下面提示词里的技能名一起改掉（参数表里的「技能名」）。</span></li>
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.4 装技能</b>：把 <code>byclaw-pr-verify-v5</code> 和 <code>html-artifact</code> 两个技能包装到这个员工上（在对话左侧资源栏上传 zip，会直接绑定到当前员工）。同名技能已存在、又没有它的管理权限时会被拒绝，这时把 SKILL.md 的 <code>name</code> 和文件夹一起改名（例如 <code>-v2</code>）再传，并把参数表里的技能名改掉。传完让研发助手确认能看到两个技能，且 <code>BEYOND_TOKEN</code>、<code>BYAI_SERVICE_BASE_URL</code> 存在（只说有没有，不打印值）。</span></li>
 </ul>
 
 <h2 id="memory">4. 写长期记忆（发两条消息）</h2>
@@ -150,6 +156,10 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
 <p>如果这个环境不是 PR 环境（例如正式的百应），把参数表里的「受保护命名空间」填成「无」，这条消息可以不发。</p>
 <h3>4.2 对话开发约定</h3>
 <div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-conventions"></pre></div>
+
+<h3>4.3 任务看板</h3>
+<p><span class="who">研发助手</span> 发下面这条消息，它会写好看板生成脚本并首次发布，之后每个任务结束时自动刷新。</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-board"></pre></div>
 
 <h2 id="check">5. 体检</h2>
 <p><span class="who">研发助手</span> 发下面这条消息，每一项都要通过：</p>
@@ -164,8 +174,8 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>pr-review.py list</td><td>列出现有环境，受保护的那个被标出来</td><td>技能没装对，或者技能名对不上</td></tr>
 </table>
 
-<h2 id="tasks">6. 定时任务（三条）</h2>
-<p>三条任务都交给 {{EMP_NAME}}，提示词见下面的折叠块。创建方式二选一：</p>
+<h2 id="tasks">6. 定时任务（四条）</h2>
+<p>四条任务都交给 {{EMP_NAME}}，提示词见下面的折叠块。创建方式二选一：</p>
 <h3>6.1 <span class="who me">你</span> 在界面里建</h3>
 <p>打开「定时任务」→ 新建 → 名称、时间按下表填 → 提示词框里先 @{{EMP_NAME}}，再粘贴对应的提示词。</p>
 <table>
@@ -173,10 +183,12 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>飞轮·收单与修复</td><td>每天 06:00</td><td>见下方「收单」</td></tr>
   <tr><td>飞轮·接力</td><td>每 1 小时（实际约每 2 小时一次，见第 9 节）</td><td>见下方「接力」</td></tr>
   <tr><td>飞轮·夜间回归</td><td>每天 02:00</td><td>见下方「夜间回归」</td></tr>
+  <tr><td>飞轮·晨报</td><td>每天 08:00</td><td>见下方「晨报」</td></tr>
 </table>
 <details><summary>收单提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-intake"></pre></div></details>
 <details><summary>接力提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-relay"></pre></div></details>
 <details><summary>夜间回归提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-nightly"></pre></div></details>
+<details><summary>晨报提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-digest"></pre></div></details>
 
 <h3>6.2 <span class="who admin">管理员</span> 用脚本一次建好</h3>
 <p>在任何能访问这个环境 BE 的机器上，用 Node 18 及以上版本运行。脚本会以 {{ACCOUNT}} 的身份调用和界面相同的接口；已存在同名任务时改为更新，不会重复创建。</p>
@@ -186,22 +198,22 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
 <h2 id="accept">7. 验收</h2>
 <ul class="steps" data-key="accept">
   <li><input type="checkbox"><span><b>接力能触发</b>：在「定时任务」里对「飞轮·接力」点「立即运行」。约 1 分钟后它会新建一个会话，回复「无需接力」。它应当先准备环境、读过进度文件、跑过 list，而不是直接作答。</span></li>
-  <li><input type="checkbox"><span><b>一个真实 bug</b>：挑一个页面上能看到现象的 open issue，发下面这条消息。验收标准：issue 上有修复前的证据，草稿 PR 上有修复前后对照（fix verified），验证环境拆干净，场景进了回归库。参考耗时约 1 小时 40 分钟。</span></li>
+  <li><input type="checkbox"><span><b>一个真实 bug</b>：挑一个页面上能看到现象的 open issue，打上 <code>flywheel:queued</code>，在「飞轮·收单与修复」上点「立即运行」（或者在对话里发下面这条消息，走人工飞轮）。看板上它应当依次出现在排队中、处理中、待人审。验收标准：issue 上有修复前的证据，草稿 PR 上有修复前后对照（fix verified），验证环境拆干净，场景进了回归库。参考耗时约 1 小时 40 分钟。</span></li>
   <li><input type="checkbox"><span><b>第一晚</b>：第二天早上看 02:00 夜间回归的会话和 06:00 收单的会话，确认都有结论。</span></li>
 </ul>
 <div class="box"><button class="copy">复制</button><pre data-tpl>用 {{SKILL}} 技能按 SOP A 修复 https://github.com/{{REPO}}/issues/&lt;编号&gt;，目标分支 {{BRANCH}}。
-开工前在 {{STATE_DIR}}/.state/byclaw-issue-processed.json 里把这个编号记为 in_progress，并按对话开发约定建进度文件（归属：对话）。
-只开草稿 PR；修复前场景必须失败、修复后必须通过（compare = fix verified）；通过后把场景另存到 {{STATE_DIR}}/regression/&lt;编号&gt;-&lt;短名&gt;.cjs；验证环境用完 teardown。
+按对话开发约定认领（认领评论写「方式：人工」，标签改为 flywheel:working）并建进度文件（归属：对话）。
+先开草稿 PR；修复前场景必须失败、修复后必须通过（compare = fix verified），独立子代理审查通过后再 gh pr ready 并打 flywheel:review；场景另存到 {{STATE_DIR}}/regression/&lt;编号&gt;-&lt;短名&gt;.cjs；验证环境用完 teardown。
 每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。
 最后汇报 issue 证据链接、PR 链接、compare 结论、没覆盖到的地方、耗时。</pre></div>
 
 <h2 id="move">8. 搬迁与下线</h2>
 <table>
   <tr><th>要做的</th><th>怎么做</th></tr>
-  <tr><td>暂停飞轮</td><td>「定时任务」里把三条任务关掉；对话里正在做的活说「交给飞轮」或者直接放着，进度文件都还在</td></tr>
+  <tr><td>暂停飞轮</td><td>「定时任务」里把四条任务关掉；对话里正在做的活说「交给飞轮」或者直接放着，进度文件都还在</td></tr>
   <tr><td>清理环境</td><td>对研发助手说「list 一下，把进度文件里记录过的环境都 teardown，别人的不要动」</td></tr>
-  <tr><td>带走回归库和去重记录</td><td>它们在旧环境这个账号的 <code>{{STATE_DIR}}</code> 下（<code>regression/</code>、<code>.state/</code>），不会自动跟过去。让旧环境的研发助手打包成一个文件，再在新环境里解开；或者把回归库放进一个 Git 仓库（建议，见第 9 节）</td></tr>
-  <tr><td>新环境开机</td><td>按本页 1 到 7 节重做一遍；第 6 节的去重下限（issue 编号）改成新环境开始接单的编号</td></tr>
+  <tr><td>带走回归库和看板状态</td><td>它们在旧环境这个账号的 <code>{{STATE_DIR}}</code> 下（<code>regression/</code>、<code>board/</code>、<code>.state/</code>），不会自动跟过去；issue 状态在 GitHub 上，不用搬。让旧环境的研发助手打包成一个文件，再在新环境里解开；或者把回归库放进一个 Git 仓库（建议，见第 9 节）</td></tr>
+  <tr><td>新环境开机</td><td>按本页 1 到 7 节重做一遍；参数表里的「环境短名」换一个新的；台账在 GitHub 上，两个环境不会重复认领同一个 issue</td></tr>
   <tr><td>旧 PR 环境下线</td><td>确认上面三项都做完后，再拆掉这个环境（PR 环境用 <code>teardown</code>，它的 ALB 和文件系统会一起删除）</td></tr>
 </table>
 
@@ -212,7 +224,7 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>模型中转偶尔回空内容</td><td>一轮几秒就「结束」，回答为空</td><td>先发「只回复：在线」测试；不行就换备用模型，开新会话重发</td></tr>
   <tr><td>新会话 PATH 里没有 <code>~/.local/bin</code></td><td>它会说「沙箱里没有 kubectl」</td><td>提示词和记忆里都已经写了「先准备环境」</td></tr>
   <tr><td>工具沙箱没有前端 node_modules</td><td>跑不了仓库自带的 jest</td><td>单元测试只能用最小桩跑；完整测试要靠 CI 或人</td></tr>
-  <tr><td>回归库和去重记录存在某个用户自己的盘上</td><td>换账号或换环境时要手动搬</td><td>建议改成放进一个 Git 仓库，让夜间回归从仓库读、修复后往仓库提交</td></tr>
+  <tr><td>回归库和看板状态存在某个用户自己的盘上</td><td>换账号或换环境时要手动搬</td><td>建议改成放进一个 Git 仓库，让夜间回归从仓库读、修复后往仓库提交</td></tr>
   <tr><td>群聊里 @研发助手</td><td>还没验证过</td><td>先在群里拿一个小问题试一次</td></tr>
 </table>
 </main>
@@ -220,6 +232,8 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
 <script>
 const PARAMS = [
   ['ENV_NAME', '环境名称', 'ACS 测试集群 · #505 PR 环境（大本营）'],
+  ['ENV_ID', '环境短名（写进认领评论，各环境不同）', 'hub-acs-1'],
+  ['ARTIFACT_SKILL', 'HTML 发布技能名（导入后的名字）', 'byclaw:html-artifact-v2'],
   ['BE_URL', 'BE 地址（脚本用，含 /byaiService）', 'http://<本环境入口>/byaiService'],
   ['ACCOUNT', '运行飞轮的账号', 'bench001'],
   ['EMP_ID', '研发助手员工 ID', '721000001'],
@@ -227,53 +241,21 @@ const PARAMS = [
   ['SKILL', '技能名（导入后的名字）', 'byclaw:byclaw-pr-verify-v5'],
   ['REPO', 'GitHub 仓库', 'beyonai/ByClaw'],
   ['BRANCH', '目标分支', 'D0.7.0'],
-  ['ISSUE_FLOOR', '只接编号 ≥ 这个数的 issue', '524'],
   ['STATE_DIR', '飞轮状态目录（回归库、去重记录）', '/by/.shared/project_-1'],
   ['HUB_NS', '受保护命名空间（非 PR 环境填“无”）', '<大本营命名空间>'],
   ['HUB_RELEASE', '大本营 release 名（2.4 用）', '<大本营 release>'],
   ['CLAUDE_PURE_IMAGE', 'claude-pure 镜像（2.1 用）', '<镜像仓库>/byclaw/byclaw-harness:<tag>'],
   ['PG_IMAGE', '带 pg_dump 的镜像（2.4 用）', '<镜像仓库>/byclaw/pr-seed:20261202'],
 ];
-const T = {};
-T.conventions = `请把下面这套「对话开发约定」写进你的长期记忆（新建一个记忆文件，并在 MEMORY.md 加索引行）。这是长期规矩，以后每个会话都要遵守。写完后把记忆文件的全文贴给我核对。不要起环境，不要往 GitHub 发任何东西。
-
-对话开发约定（ByClaw 研发飞轮）：
-1. 归属：在对话里开始改代码、复现或验证时，先建 ~/pr-review-runs/progress-<编号或短名>.md，第一行写「归属：对话」，并记录 SOP 第几步、run 目录、分支、PR、下一步，每完成一步更新。如果关联 GitHub issue，同时在 {{STATE_DIR}}/.state/byclaw-issue-processed.json 里把该编号记为 in_progress，避免定时任务重复处理。
-2. 交接：用户说「交给飞轮」时，把进度文件的归属改成「飞轮」，写清下一步，然后结束；之后由「飞轮·接力」定时任务接着做。用户说「接手 #N」或「#N 做到哪了」时，读进度文件和对应 run 目录的 state.json，从断点继续，归属改回「对话」。
-3. 分支与 PR：修 bug 用 fix/<issue 编号>-<短名>，做功能用 feat/<短名>，都从 {{BRANCH}} 拉；只开草稿 PR，不合并、不转 ready、不推送别人的分支。
-4. 验证：修 bug 按 {{SKILL}} 的 SOP A，必须有修复前失败、修复后通过的对照（compare = fix verified）；做功能按 SOP B，有场景和证据。快速试改动先用 fix-build + use，不必每次推分支。PR 描述里的「验证」一节要等验证做完再写。
-5. 回归库：修复或功能验证通过后，把场景另存到 {{STATE_DIR}}/regression/<编号或短名>.cjs，文件顶部注释写清验证什么、前置条件、对应的 issue 和 PR。
-6. 环境：每个验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。
-7. 准备：新会话开始用技能前，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs。`;
-const PREP = `开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes 再往下做。`;
-T.intake = `【飞轮·收单与修复】扫描 GitHub 仓库 {{REPO}} 的 open issue，每次最多修复 1 个，严格按 {{SKILL}} 的 SOP A 做。
-${PREP}
-规则：
-1. 去重记录 {{STATE_DIR}}/.state/byclaw-issue-processed.json（不存在就创建）。每条记录：编号、时间、result（in_progress / fixed / pr_created / skipped / not_reproduced / failed）、PR 链接、原因。
-2. 用 gh 取 open issue（排除 PR），只看编号 >= {{ISSUE_FLOOR}}、不在去重记录里、没有关联 open PR 的。按编号从小到大逐个评估：范围小、现象能在页面或接口上看到、能在一个仓库内改完的才接；其余记 skipped 并写原因（不处理，不评论）。
-3. 选中 1 个后立即在去重记录里写 in_progress，并新建 ~/pr-review-runs/progress-<编号>.md（第一行「归属：飞轮」）记录进度（SOP A 第几步、run 目录、分支、PR、下一步）；每完成一步更新一次，长时间构建或等待时至少每 30 分钟更新一次。
-4. SOP A：分支环境复现（修复前必须在出问题的那一步失败，否则记 not_reproduced、在 issue 上说明试了什么，然后停）→ evidence --issue 贴复现证据 → 修复并跑模块测试 → 推 fix/<编号>-… 开草稿 PR（Fixes #编号，目标 {{BRANCH}}）→ PR 环境跑同一场景 → compare 必须是 fix verified → evidence 贴到 PR。PR 描述的「验证」一节等验证完成后再写。最多尝试 3 轮修复，仍不通过记 failed 并在 PR 上说明卡在哪里。
-5. 通过后把场景另存为 {{STATE_DIR}}/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件、对应 issue 和 PR），供夜间回归使用。
-6. 只开草稿 PR，不合并、不转 ready、不推送到别人的分支。所有验证环境用完都要 teardown。受保护命名空间 {{HUB_NS}} 永远不要动。
-7. 每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。
-最后汇报：本次评估了哪些 issue、选了哪个、issue 证据链接、PR 链接、compare 结论、跳过项及原因、耗时。没有可处理的就只回复“无新增可处理 issue”。`;
-T.relay = `【飞轮·接力】检查 ~/pr-review-runs/progress-*.md 里没有标记“已完成”的修复或回归任务。
-${PREP}
-- 第一行是「归属：对话」的进度文件属于用户正在对话里做的活，一律跳过，不管多久没更新。
-- 归属为「飞轮」、最后修改时间在 60 分钟以内的，说明可能还有会话在做，跳过。
-- 归属为「飞轮」、超过 60 分钟没更新又没完成的，视为被中断：读进度文件和对应 run 目录的 state.json，按 {{SKILL}} 从记录的下一步接着做完（规则同「飞轮·收单与修复」：只开草稿 PR、compare 必须 fix verified、用完 teardown、受保护命名空间 {{HUB_NS}} 永远不要动），并继续按步骤更新进度文件。一次只接一个。
-- 同时运行 pr-review.py list：只有出现在某个进度文件里（本飞轮自己创建）的环境、且该进度文件已标记“已完成”时，才 teardown 它；任何没出现在进度文件里的环境都不要动。
-没有需要接力的就只回复“无需接力”，不要做别的。`;
-T.nightly = `【飞轮·夜间回归】用 {{SKILL}} 在 {{BRANCH}} 最新代码上跑回归场景库 {{STATE_DIR}}/regression/*.cjs。
-${PREP}
-1. 新建 ~/pr-review-runs/progress-nightly-<日期>.md（第一行「归属：飞轮」）记录进度（每步更新，长等待至少每 30 分钟更新一次）。
-注意：每个场景文件顶部注释写了它对应的 issue/PR。跑之前用 gh pr view 看那个 PR 是否已合并进 {{BRANCH}}：没合并的场景本来就会失败，跳过它，在报告里标“待合并”，不要当成回归。
-2. prepare-branch {{REPO}} {{BRANCH}} --name nightly → build（BUILD_WAIT=480 反复执行）→ deploy → smoke → scenario（baseline）→ 对库里每个场景 scenario <run> <文件> --label nightly。
-3. 失败的场景再跑一次（--label nightly-retry）排除偶发。两次都失败才算回归：先用 gh 查有没有对应的 open issue；没有就写 notes.md（Component / Version or branch / Steps / Expected / Actual / Environment，并注明这是夜间回归发现、上次通过的日期）后用 evidence <run> --new-issue "<现象>" --only <场景>@nightly-retry 开 issue。
-4. 结果写到 {{STATE_DIR}}/regression/reports/<日期>.md：提交号、每个场景通过/失败/偶发/待合并、新开的 issue 链接、耗时。
-5. teardown 环境（受保护命名空间 {{HUB_NS}} 永远不要动），把进度文件标记“已完成”。
-最后汇报一张结果表。场景库为空时只跑 baseline 并照样汇报。`;
-T.script = `// flywheel-tasks.mjs — 以 ACCOUNT 身份创建或更新三条飞轮定时任务（Node 18+，无依赖）
+const T = {
+"conventions": "请更新你的长期记忆里「对话开发约定（研发飞轮）」那条（替换旧内容，不要另建重复的），新内容如下。写完把全文贴给我核对。不要起环境，不要往 GitHub 发任何东西。\n\n对话开发约定（ByClaw 研发飞轮）：\n1. 台账以 GitHub 为准：issue 状态标签 flywheel:queued / working / review / blocked / stop。用户在对话里让你修某个 issue 时，先看标签：working 表示飞轮正在做（先问用户要不要接手），stop 表示用户叫停过（先确认）。\n2. 归属：在对话里开始改代码、复现或验证时，先建 ~/pr-review-runs/progress-<编号或短名>.md，第一行写「归属：对话」，记录 SOP 第几步、run 目录、分支、PR、下一步，每步更新。关联 issue 时按飞轮规则认领：认领评论写「方式：人工」（<!-- flywheel-claim {{ENV_ID}} <令牌> 人工 -->），标签改为 flywheel:working，让定时任务不会重复处理。状态有变化（认领、转待审、卡住、完成）后运行 python3 {{STATE_DIR}}/board/build_board.py --publish 刷新任务看板；用户问「看板链接」时给 {{STATE_DIR}}/.state/board.json 里的 publicPreviewUrl，不要输出这个文件的其他内容。\n3. 交接：用户说「交给飞轮」时，把归属改成「飞轮」，写清下一步，然后结束，由「飞轮·接力」接着做。用户说「接手 #N」或「#N 做到哪了」时，读进度文件和对应 run 目录的 state.json，从断点继续，归属改回「对话」。\n4. 分支与 PR：修 bug 用 fix/<编号>-<短名>，做功能用 feat/<短名>，都从 {{BRANCH}} 拉；先开草稿 PR；验证、子代理审查都通过后才 gh pr ready 转待审，并给 issue 和 PR 打 flywheel:review。合并永远由人来做，你不合并、不推送别人的分支。\n5. 验证：修 bug 按 {{SKILL}} 的 SOP A，必须有修复前失败、修复后通过的对照（compare = fix verified）；做功能按 SOP B。快速试改动先用 fix-build + use。PR 描述里的验证一节只写已经做完的事实。卡住、改动超过约 300 行、或涉及数据库结构、对外接口、权限和安全时，停下来问用户（或转 flywheel:blocked）。\n6. 回归库：验证通过后把场景另存到 {{STATE_DIR}}/regression/<编号或短名>.cjs，顶部注释写清验证什么、前置条件、issue 和 PR。\n7. 环境：验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。\n8. 准备：新会话用技能前先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs。",
+"intake": "【飞轮·收单与修复】从 GitHub 仓库 {{REPO}} 里挑一个打了 flywheel:queued 的 open issue（编号最小的优先），按 {{SKILL}} 的 SOP A 修到「PR 已验证、待人审」。每次只处理 1 个。目标分支 {{BRANCH}}。\n开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes、gh auth status 正常，再往下做。\n飞轮共同规则（每条任务都适用）：\nA. 台账以 GitHub 为准，不靠本地文件。issue 状态用标签：flywheel:queued（已批准待修）→ flywheel:working（已认领）→ flywheel:review（PR 已验证待人审）；卡住为 flywheel:blocked；人工叫停为 flywheel:stop。同一时刻一个 issue 只能有其中一个状态标签。\nB. 认领（防重复）：生成随机令牌 T（如 openssl rand -hex 4）。在 issue 上评论一行「<!-- flywheel-claim {{ENV_ID}} T 自动 --> 飞轮认领（环境 {{ENV_ID}}，方式：自动）」（人工对话里认领时把「自动」换成「人工」），再把标签 queued 换成 working。然后等 20 秒，用 gh api 重读该 issue 的全部评论：在最近一次「飞轮释放」评论之后的认领评论里，最早的那条才算数。不是你的就删掉自己的认领评论、不改标签，直接放弃这个 issue。\nC. 释放：结束处理时（转 review、blocked、stop 或放弃）先评论一行「<!-- flywheel-release {{ENV_ID}} T --> 飞轮释放：<结果>」，再改标签。\nD. 叫停：每完成 SOP 的一大步，先看 issue 有没有 flywheel:stop；有就停下、teardown 自己的环境、写释放评论（结果：已叫停）、去掉 working，不再处理。\nE. 幂等：每一步先查再做。已有关联 PR（分支 fix/<编号>-*）就沿用，不新开；evidence 会替换自己之前的证据评论；进度记在 ~/pr-review-runs/progress-<编号>.md（第一行「归属：飞轮」，记 SOP 第几步、run 目录、分支、PR、下一步、令牌 T），每步更新，长等待至少每 30 分钟更新一次。第一行是「归属：对话」的活属于用户，一律不碰。\nF. 修复关卡：修复前场景必须在出问题的那一步失败（否则转 blocked，在 issue 上写清试了什么、和报告哪里不一样）；修复后同一场景必须通过（compare = fix verified）；跑模块自己的测试，跑不了的如实写明。然后用一个独立的子代理（只给它 diff、issue 和证据，不给你的推理）审查改动：是否只改了必要的地方、有没有可能改坏别处、测试是否足够。子代理提出的实质问题要改完并重新验证。改动超过约 300 行，或者涉及数据库结构、对外接口、权限和安全，转 blocked 交给人判断。最多 3 轮修复，仍不过转 blocked。\nG. 交给人：通过 F 后，把场景另存到 {{STATE_DIR}}/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件、issue 和 PR）；补全 PR 描述（原因、改动、取舍、验证结果、没覆盖到的地方，验证一节必须是已经做完的事实）；evidence 贴到 PR；gh pr ready 把草稿转为待审；issue 和 PR 都打上 flywheel:review，写释放评论。不合并、不推送别人的分支、不改别人的 PR。\nH. blocked 时：在 issue 上用一条评论写清卡在哪里、需要人回答什么或决定什么，然后转 blocked，写释放评论。\nI. 环境：每个验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。\nK. 看板：任务结束前运行 python3 {{STATE_DIR}}/board/build_board.py --publish 刷新任务看板（失败只在汇报里说明，不影响任务结果）；告诉用户看板链接时用 {{STATE_DIR}}/.state/board.json 里的 publicPreviewUrl；不要输出 board.json 的内容（里面有管理密钥）。\nJ. 打卡：任务开始时写 {{STATE_DIR}}/.state/runs/<任务名>-<YYYY-MM-DD>.started，结束时写 .done（内容为时间和一句结果）。\n步骤：打卡（任务名 intake）→ 找 queued issue（没有就只回复“无待修 issue”并打卡结束）→ 按规则 B 认领 → 分支环境复现并 evidence --issue 贴证据 → 修复 → 推 fix/<编号>-<短名> 开草稿 PR（Fixes #编号）→ PR 环境验证 → 规则 F 的关卡 → 规则 G 交给人（或 H 转 blocked）→ 打卡结束。\n最后汇报：处理了哪个 issue、结果（待人审 / blocked / 放弃）、issue 和 PR 链接、compare 结论、子代理审查意见和处理、没覆盖到的地方、耗时。",
+"relay": "【飞轮·接力】让已有的活继续往前走，一次只推进一件事，按下面顺序找到第一件要做的就去做，做完汇报。\n开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes、gh auth status 正常，再往下做。\n飞轮共同规则（每条任务都适用）：\nA. 台账以 GitHub 为准，不靠本地文件。issue 状态用标签：flywheel:queued（已批准待修）→ flywheel:working（已认领）→ flywheel:review（PR 已验证待人审）；卡住为 flywheel:blocked；人工叫停为 flywheel:stop。同一时刻一个 issue 只能有其中一个状态标签。\nB. 认领（防重复）：生成随机令牌 T（如 openssl rand -hex 4）。在 issue 上评论一行「<!-- flywheel-claim {{ENV_ID}} T 自动 --> 飞轮认领（环境 {{ENV_ID}}，方式：自动）」（人工对话里认领时把「自动」换成「人工」），再把标签 queued 换成 working。然后等 20 秒，用 gh api 重读该 issue 的全部评论：在最近一次「飞轮释放」评论之后的认领评论里，最早的那条才算数。不是你的就删掉自己的认领评论、不改标签，直接放弃这个 issue。\nC. 释放：结束处理时（转 review、blocked、stop 或放弃）先评论一行「<!-- flywheel-release {{ENV_ID}} T --> 飞轮释放：<结果>」，再改标签。\nD. 叫停：每完成 SOP 的一大步，先看 issue 有没有 flywheel:stop；有就停下、teardown 自己的环境、写释放评论（结果：已叫停）、去掉 working，不再处理。\nE. 幂等：每一步先查再做。已有关联 PR（分支 fix/<编号>-*）就沿用，不新开；evidence 会替换自己之前的证据评论；进度记在 ~/pr-review-runs/progress-<编号>.md（第一行「归属：飞轮」，记 SOP 第几步、run 目录、分支、PR、下一步、令牌 T），每步更新，长等待至少每 30 分钟更新一次。第一行是「归属：对话」的活属于用户，一律不碰。\nF. 修复关卡：修复前场景必须在出问题的那一步失败（否则转 blocked，在 issue 上写清试了什么、和报告哪里不一样）；修复后同一场景必须通过（compare = fix verified）；跑模块自己的测试，跑不了的如实写明。然后用一个独立的子代理（只给它 diff、issue 和证据，不给你的推理）审查改动：是否只改了必要的地方、有没有可能改坏别处、测试是否足够。子代理提出的实质问题要改完并重新验证。改动超过约 300 行，或者涉及数据库结构、对外接口、权限和安全，转 blocked 交给人判断。最多 3 轮修复，仍不过转 blocked。\nG. 交给人：通过 F 后，把场景另存到 {{STATE_DIR}}/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件、issue 和 PR）；补全 PR 描述（原因、改动、取舍、验证结果、没覆盖到的地方，验证一节必须是已经做完的事实）；evidence 贴到 PR；gh pr ready 把草稿转为待审；issue 和 PR 都打上 flywheel:review，写释放评论。不合并、不推送别人的分支、不改别人的 PR。\nH. blocked 时：在 issue 上用一条评论写清卡在哪里、需要人回答什么或决定什么，然后转 blocked，写释放评论。\nI. 环境：每个验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。\nK. 看板：任务结束前运行 python3 {{STATE_DIR}}/board/build_board.py --publish 刷新任务看板（失败只在汇报里说明，不影响任务结果）；告诉用户看板链接时用 {{STATE_DIR}}/.state/board.json 里的 publicPreviewUrl；不要输出 board.json 的内容（里面有管理密钥）。\nJ. 打卡：任务开始时写 {{STATE_DIR}}/.state/runs/<任务名>-<YYYY-MM-DD>.started，结束时写 .done（内容为时间和一句结果）。\n1. 被中断的活：~/pr-review-runs/progress-*.md 里归属为「飞轮」、未标记完成、超过 60 分钟没更新的，读它和对应 run 目录的 state.json，从记录的下一步接着做完（用同一个令牌 T，必要时重新认领）。\n2. 审查意见：打了 flywheel:review、由飞轮开的 PR（分支 fix/*），如果有人在 PR 上提了新的 review 意见或评论（晚于飞轮最后一次推送或回复），先认领对应 issue（规则 B），按意见修改、重新验证（规则 F）、推送、逐条回复，然后回到 review。\n3. 人工回复：打了 flywheel:blocked 的 issue，如果在飞轮最后一条评论之后有人回复了，读回复：要继续就把标签改回 flywheel:queued（下一次收单会接）；要人接手或放弃就保持 blocked 并在晨报里列出。\n4. 补跑：如果现在是 07:00 之后、今天还没有 intake 的打卡，就按「飞轮·收单与修复」的完整要求现在做一次收单；如果现在是 05:00 之后、今天还没有 nightly 的打卡，就按「飞轮·夜间回归」现在跑一次。\n5. 清理：pr-review.py list 里，只有出现在某个已完成进度文件里的环境才 teardown；没出现在进度文件里的一律不动。\n都没有就只回复“无需接力”。",
+"nightly": "【飞轮·夜间回归】用 {{SKILL}} 在 {{BRANCH}} 最新代码上跑回归场景库 {{STATE_DIR}}/regression/*.cjs。\n开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes、gh auth status 正常，再往下做。\n飞轮共同规则（每条任务都适用）：\nA. 台账以 GitHub 为准，不靠本地文件。issue 状态用标签：flywheel:queued（已批准待修）→ flywheel:working（已认领）→ flywheel:review（PR 已验证待人审）；卡住为 flywheel:blocked；人工叫停为 flywheel:stop。同一时刻一个 issue 只能有其中一个状态标签。\nB. 认领（防重复）：生成随机令牌 T（如 openssl rand -hex 4）。在 issue 上评论一行「<!-- flywheel-claim {{ENV_ID}} T 自动 --> 飞轮认领（环境 {{ENV_ID}}，方式：自动）」（人工对话里认领时把「自动」换成「人工」），再把标签 queued 换成 working。然后等 20 秒，用 gh api 重读该 issue 的全部评论：在最近一次「飞轮释放」评论之后的认领评论里，最早的那条才算数。不是你的就删掉自己的认领评论、不改标签，直接放弃这个 issue。\nC. 释放：结束处理时（转 review、blocked、stop 或放弃）先评论一行「<!-- flywheel-release {{ENV_ID}} T --> 飞轮释放：<结果>」，再改标签。\nD. 叫停：每完成 SOP 的一大步，先看 issue 有没有 flywheel:stop；有就停下、teardown 自己的环境、写释放评论（结果：已叫停）、去掉 working，不再处理。\nE. 幂等：每一步先查再做。已有关联 PR（分支 fix/<编号>-*）就沿用，不新开；evidence 会替换自己之前的证据评论；进度记在 ~/pr-review-runs/progress-<编号>.md（第一行「归属：飞轮」，记 SOP 第几步、run 目录、分支、PR、下一步、令牌 T），每步更新，长等待至少每 30 分钟更新一次。第一行是「归属：对话」的活属于用户，一律不碰。\nF. 修复关卡：修复前场景必须在出问题的那一步失败（否则转 blocked，在 issue 上写清试了什么、和报告哪里不一样）；修复后同一场景必须通过（compare = fix verified）；跑模块自己的测试，跑不了的如实写明。然后用一个独立的子代理（只给它 diff、issue 和证据，不给你的推理）审查改动：是否只改了必要的地方、有没有可能改坏别处、测试是否足够。子代理提出的实质问题要改完并重新验证。改动超过约 300 行，或者涉及数据库结构、对外接口、权限和安全，转 blocked 交给人判断。最多 3 轮修复，仍不过转 blocked。\nG. 交给人：通过 F 后，把场景另存到 {{STATE_DIR}}/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件、issue 和 PR）；补全 PR 描述（原因、改动、取舍、验证结果、没覆盖到的地方，验证一节必须是已经做完的事实）；evidence 贴到 PR；gh pr ready 把草稿转为待审；issue 和 PR 都打上 flywheel:review，写释放评论。不合并、不推送别人的分支、不改别人的 PR。\nH. blocked 时：在 issue 上用一条评论写清卡在哪里、需要人回答什么或决定什么，然后转 blocked，写释放评论。\nI. 环境：每个验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。\nK. 看板：任务结束前运行 python3 {{STATE_DIR}}/board/build_board.py --publish 刷新任务看板（失败只在汇报里说明，不影响任务结果）；告诉用户看板链接时用 {{STATE_DIR}}/.state/board.json 里的 publicPreviewUrl；不要输出 board.json 的内容（里面有管理密钥）。\nJ. 打卡：任务开始时写 {{STATE_DIR}}/.state/runs/<任务名>-<YYYY-MM-DD>.started，结束时写 .done（内容为时间和一句结果）。\n1. 打卡（任务名 nightly）；建 ~/pr-review-runs/progress-nightly-<日期>.md（第一行「归属：飞轮」）。\n2. 每个场景文件顶部注释写了对应的 issue/PR。跑之前用 gh pr view 看那个 PR 是否已合并进 {{BRANCH}}：没合并的跳过，报告里标“待合并”。\n3. prepare-branch {{REPO}} {{BRANCH}} --name nightly → build → deploy → smoke → scenario（baseline）→ 每个场景 scenario <run> <文件> --label nightly。\n4. 失败的场景再跑一次（--label nightly-retry）。两次都失败才算回归：已有对应 open issue 就在上面补一条评论；没有就写 notes.md（Component / Version or branch / Steps / Expected / Actual / Environment，注明夜间回归发现、上次通过的日期）后用 evidence <run> --new-issue \"<现象>\" --only <场景>@nightly-retry 开 issue，不加 flywheel:queued（等人批准）。\n5. 结果写到 {{STATE_DIR}}/regression/reports/<日期>.md：提交号、每个场景通过/失败/偶发/待合并、新开的 issue、耗时。teardown 环境，进度文件标记完成，打卡结束。\n最后汇报一张结果表。场景库为空时只跑 baseline。",
+"digest": "【飞轮·晨报】给用户写一份今天的飞轮晨报，只读，不改任何东西、不起环境、不在 GitHub 上发言。\n开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes、gh auth status 正常，再往下做。\n用 gh 和本地文件汇总，按这个顺序，每节没内容就写“无”：\n1. 等你审的 PR：{{REPO}} 里打了 flywheel:review 的 PR（链接、一句话说明、验证结论、有没有新的 review 意见还没处理）。\n2. 等你回答的：打了 flywheel:blocked 的 issue（链接、卡在哪里、需要你回答或决定什么）。\n3. 正在处理的：flywheel:working 的 issue 和进度文件里的当前步骤。\n4. 排队中的：flywheel:queued 的 issue。\n5. 昨晚回归：{{STATE_DIR}}/regression/reports/ 里最新一份的结论。\n6. 新发现待批准的：最近 24 小时新开、还没有任何 flywheel 标签的 issue（列出来，提醒用户批准的话打 flywheel:queued）。\n7. 飞轮自身：今天和昨天各任务的打卡（{{STATE_DIR}}/.state/runs/），缺了哪次。\n开头一句话总结今天最需要用户做的一件事，并附上任务看板链接（{{STATE_DIR}}/.state/board.json 里的 publicPreviewUrl，不要输出这个文件的其他内容）。最后运行一次 python3 {{STATE_DIR}}/board/build_board.py --publish 刷新看板。\n区分两种来源：进度文件归属为「对话」或认领评论方式为「人工」的是人工飞轮，其余是自动飞轮，在 1–3 节里标出来。",
+"board": "请为 ByClaw 研发飞轮做一个「任务看板」网页，并用 {{ARTIFACT_SKILL}} 技能发布。要求如下，做完汇报预览链接。\n\n一、写一个可重复运行的生成脚本 {{STATE_DIR}}/board/build_board.py（Python 3 标准库 + gh 命令即可），每次运行都重新取数、生成 {{STATE_DIR}}/board/site/index.html（单个自包含 HTML，不引用外部资源，相对路径），加 --publish 参数时发布：\n- 状态文件 {{STATE_DIR}}/.state/board.json 里没有 artifactId 时，首次发布（用 html-artifact-v2 的 scripts/publish_html_preview.py），把返回的 artifactId、previewUrl、accessKey、expiresAt、purgeAt 存进 board.json；\n- 已有 artifactId 时，用 --artifact-id 原地更新内容，链接不变；内容没变化就不上传。\n- 发布失败要非零退出并打印原因。\n\n二、看板内容（数据来自 gh 和本地文件，生成时写死进页面，不用 Artifact Data API）：\n1. 顶部：生成时间（北京时间）、一句话现状（例如“待你审 1 个 PR，卡住 0 个”）。\n2. 五列看板：排队中（flywheel:queued）、处理中（flywheel:working）、待人审（flywheel:review）、卡住（flywheel:blocked）、最近 7 天已完成（关闭的、带过任何 flywheel 标签的 issue）。数据来自 {{REPO}} 的 issue 和 PR。每张卡片：#编号、标题、对应 PR 链接和状态（草稿/待审/已合并）、最后更新时间；处理中的卡片加上 ~/pr-review-runs/progress-<编号>.md 里记录的当前步骤（一句话）。\n3. 飞轮任务打卡：最近 3 天 intake、nightly、digest 的打卡（{{STATE_DIR}}/.state/runs/），缺了的标红。\n4. 夜间回归：{{STATE_DIR}}/regression/reports/ 最新一份的结论表；回归库场景数量。\n5. 页脚：“由研发助手自动生成，链接对所有拿到它的人可见，请勿外传”。\n页面不要出现任何集群命名空间、内部地址、令牌、账号密码。中文界面，简洁清楚，手机上也能看。\n\n三、生成后先在本地用无头浏览器打开截图检查（中文显示正常、布局不乱），再 --publish。发布完把 previewUrl、过期时间告诉我。accessKey 不要在回答里出现。\n\n四、不要起验证环境，不要在 GitHub 上发言或改标签。\n\n五、站点做成两页（index.html 看板、manual.html 操作手册，顶部页签互相跳转）：manual.html 每次构建用 curl 取 https://zhchxiao123.github.io/work-reports/byclaw-selfdev-flywheel-manual.html（缓存一份，取不到用缓存），去掉「← 工作报告首页」链接、相对链接改为该站点下的绝对地址。看板区分人工和自动：认领评论里的「方式：人工/自动」优先，其次看进度文件第一行归属；每张卡片标「人工 / 自动 / 未认领」，另设「人工飞轮 · 对话中的活」和「自动飞轮 · 定时任务」两节。\n六、如果本环境发布接口返回的是内网地址，在 board.json 里配置 publicBase（用户能访问的入口），算出 publicPreviewUrl；告诉用户时一律用它。--publish 时若 expiresAt 不足 3 天先按 publishing.md 的续期接口续期。"
+};
+T.script = `// flywheel-tasks.mjs — 以 ACCOUNT 身份创建或更新四条飞轮定时任务（Node 18+，无依赖）
 // 用法：BE=<…/byaiService> ACCOUNT=<账号> PASSWORD=<密码> node flywheel-tasks.mjs
 import crypto from 'node:crypto';
 const { BE, ACCOUNT, PASSWORD } = process.env;
@@ -290,6 +272,7 @@ const TASKS = [
   { name: '飞轮·收单与修复', cron: '0 6 * * *', schedule: { mode: 'periodic', periodType: 'daily', time: '06:00' }, text: __INTAKE__ },
   { name: '飞轮·接力', cron: '0 */1 * * *', schedule: { mode: 'interval', intervalUnit: 'hour', intervalValue: 1 }, text: __RELAY__ },
   { name: '飞轮·夜间回归', cron: '0 2 * * *', schedule: { mode: 'periodic', periodType: 'daily', time: '02:00' }, text: __NIGHTLY__ },
+  { name: '飞轮·晨报', cron: '0 8 * * *', schedule: { mode: 'periodic', periodType: 'daily', time: '08:00' }, text: __DIGEST__ },
 ];
 const list = await post('source/list', { onlyMine: true, pageNum: 1, pageSize: 200 });
 const rows = list.data?.list ?? list.data?.records ?? list.data ?? [];
@@ -314,9 +297,9 @@ document.querySelectorAll('pre[data-tpl]:not([id])').forEach((p) => { p.dataset.
 function render() {
   const v = vals(); localStorage.setItem('flywheel-setup-params', JSON.stringify(v));
   document.querySelectorAll('pre[data-tpl]:not([id])').forEach((p) => { p.textContent = fill(p.dataset.src, v); });
-  for (const k of ['conventions', 'intake', 'relay', 'nightly']) document.getElementById('tpl-' + k).textContent = fill(T[k], v);
+  for (const k of ['conventions', 'intake', 'relay', 'nightly', 'digest', 'board']) document.getElementById('tpl-' + k).textContent = fill(T[k], v);
   document.getElementById('tpl-script').textContent = fill(T.script, v)
-    .replace('__INTAKE__', JSON.stringify(fill(T.intake, v))).replace('__RELAY__', JSON.stringify(fill(T.relay, v))).replace('__NIGHTLY__', JSON.stringify(fill(T.nightly, v)));
+    .replace('__INTAKE__', JSON.stringify(fill(T.intake, v))).replace('__RELAY__', JSON.stringify(fill(T.relay, v))).replace('__NIGHTLY__', JSON.stringify(fill(T.nightly, v))).replace('__DIGEST__', JSON.stringify(fill(T.digest, v)));
   for (const [node, src] of TEXT_NODES) node.nodeValue = fill(src, v);
 }
 const TEXT_NODES = [];
