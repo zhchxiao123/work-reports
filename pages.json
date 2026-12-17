@@ -41,6 +41,13 @@
   },
   {
    "group": "byclaw",
+   "file": "byclaw-selfdev-flywheel-setup.html",
+   "date": "2026-12-17",
+   "title": "百应自研发飞轮 · 部署操作流程",
+   "desc": "把研发助手(Claude)、PR 验证技能和三个定时任务装到一个新环境：先决条件、平台侧、账号侧、记忆、体检、定时任务、验收、搬迁。填参数自动生成命令和脚本。"
+  },
+  {
+   "group": "byclaw",
    "file": "ttft-first-token-chain.html",
    "date": "2026-11-08",
    "title": "首 token 链路梳理（D0.6.0）",

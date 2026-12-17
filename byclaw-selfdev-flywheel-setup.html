@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>百应自研发飞轮 · 部署操作流程</title>
+<style>
+  :root { --ink:#1d1d1f; --mute:#6e6e73; --line:#e5e5ea; --bg:#fbfbfd; --card:#fff; --accent:#0a66c2; --ok:#1a7f37; --warn:#b35900; --code:#f5f5f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { display:grid; grid-template-columns:250px 1fr; max-width:1200px; margin:0 auto; }
+  nav { position:sticky; top:0; align-self:start; height:100vh; overflow:auto; padding:28px 16px 28px 24px; border-right:1px solid var(--line); }
+  nav b { display:block; font-size:13px; color:var(--mute); margin-bottom:8px; }
+  nav a { display:block; color:var(--ink); text-decoration:none; font-size:14px; padding:4px 8px; border-radius:6px; }
+  nav a:hover { background:#eef3fb; color:var(--accent); }
+  main { padding:32px 44px 80px; min-width:0; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 24px; }
+  h2 { font-size:20px; margin:44px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:24px 0 8px; }
+  p { margin:8px 0; }
+  a { color:var(--accent); }
+  table { border-collapse:collapse; width:100%; margin:10px 0; background:var(--card); font-size:14px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f2f2f7; font-weight:600; }
+  td:first-child, th:first-child { white-space:nowrap; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .box { position:relative; background:var(--code); border:1px solid var(--line); border-radius:8px; margin:10px 0; }
+  .box pre { margin:0; padding:12px 14px; overflow:auto; font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; max-height:520px; }
+  .copy { position:absolute; top:6px; right:6px; border:1px solid var(--line); background:#fff; border-radius:6px; font-size:12px; padding:2px 8px; cursor:pointer; }
+  .copy.done { color:var(--ok); border-color:var(--ok); }
+  .note { border-left:3px solid var(--accent); background:#eef3fb; padding:8px 12px; border-radius:0 6px 6px 0; margin:12px 0; }
+  .warn { border-left:3px solid var(--warn); background:#fff4e5; padding:8px 12px; border-radius:0 6px 6px 0; margin:12px 0; }
+  .steps { list-style:none; padding:0; margin:8px 0; }
+  .steps li { display:flex; gap:10px; align-items:flex-start; padding:6px 0; }
+  .steps input[type=checkbox] { margin-top:6px; width:16px; height:16px; flex:none; }
+  .steps li.checked > span { color:var(--mute); text-decoration:line-through; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:10px 0; }
+  details summary { cursor:pointer; font-weight:600; }
+  .params { display:grid; grid-template-columns:repeat(auto-fill,minmax(320px,1fr)); gap:10px 18px; background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .params label { display:flex; flex-direction:column; font-size:13px; color:var(--mute); }
+  .params input { margin-top:3px; font:13px ui-monospace,SFMono-Regular,Menlo,monospace; padding:6px 8px; border:1px solid var(--line); border-radius:6px; color:var(--ink); }
+  .who { display:inline-block; font-size:12px; padding:0 7px; border-radius:10px; background:#eef3fb; color:var(--accent); margin-right:4px; }
+  .who.admin { background:#fff1e0; color:var(--warn); }
+  .who.me { background:#e8f5ec; color:var(--ok); }
+  @media (max-width:860px) { .wrap { grid-template-columns:1fr; } nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); } main { padding:24px 18px 60px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="index.html" style="color:#6e6e73;font-size:13px;margin-bottom:12px">← 工作报告首页</a>
+  <b>目录</b>
+  <a href="#params">0. 先填参数</a>
+  <a href="#pre">1. 先决条件</a>
+  <a href="#platform">2. 平台侧（管理员）</a>
+  <a href="#account">3. 账号侧</a>
+  <a href="#memory">4. 写长期记忆</a>
+  <a href="#check">5. 体检</a>
+  <a href="#tasks">6. 定时任务</a>
+  <a href="#accept">7. 验收</a>
+  <a href="#move">8. 搬迁与下线</a>
+  <a href="#issues">9. 已知问题</a>
+</nav>
+<main>
+<h1>百应自研发飞轮 · 部署操作流程</h1>
+<p class="sub">把「研发助手(Claude) + byclaw-pr-verify-v5 + 三个定时任务」装到一个新的百应环境里。第一套装在 ACS 测试集群的 PR 环境上，2026-12-16 到 12-17 已经完整跑通（#524 → 草稿 PR #525，夜间回归、收单、接力都按时触发）。日常怎么用见另一份<a href="byclaw-selfdev-flywheel-manual.html">《操作手册》</a>。</p>
+
+<p><span class="who admin">管理员</span> 需要平台或集群权限的步骤；<span class="who me">你</span> 在百应界面里就能做的步骤；<span class="who">研发助手</span> 发一条消息让它自己做的步骤。</p>
+
+<h2 id="params">0. 先填参数</h2>
+<p>填完后，下面所有命令、消息和脚本都会自动替换成这些值（只保存在你的浏览器里）。</p>
+<div class="params" id="params-form"></div>
+
+<h2 id="pre">1. 先决条件（逐项确认）</h2>
+<ul class="steps" data-key="pre">
+  <li><input type="checkbox"><span><b>代码版本</b>：后端、前端、平台和 harness 都包含 PR #505（Claude Code 作为外部 harness），以及它后续的两处修复：技能列表写进系统提示、claude-pure 持久家目录。#505 合并之前，只能用它的分支构建的环境，比如用 <code>byclaw-pr-verify-v5</code> 的 <code>prepare-branch beyonai/ByClaw feat/claude-code-harness --with-claude-pure</code> 起一套。</span></li>
+  <li><input type="checkbox"><span><b>沙箱类型</b>：平台用的必须是阿里云 Agent Sandbox（MicroVM）。claude-pure 工具沙箱只接受 <code>*-vpc.sandbox.aliyuncs.com</code> 的私网 SSH 地址，220 这类 opensandbox Docker 部署的环境装不了。</span></li>
+  <li><input type="checkbox"><span><b>模型</b>：至少有一个 Anthropic 协议的模型（模型配置里 <code>in_params.providerName = Anthropic</code>），而且实测能回话。最好再准备一个备用模型：中转偶尔会只回空内容。</span></li>
+  <li><input type="checkbox"><span><b>验证集群</b>：ACS 测试集群上已经按 <code>byclaw-pr-verify-v5/OPERATIONS.md</code> 完成一次性设置（命名空间 <code>byclaw-pr-system</code>、reviewer 身份、模板 secret、GitHub 令牌 secret），并且拿到了 reviewer kubeconfig。</span></li>
+  <li><input type="checkbox"><span><b>网络</b>：新环境里的 MicroVM 能访问验证集群的 API、GitHub、阿里云镜像源。这一条第 5 步体检时会实测；生产集群和测试集群不在同一个 VPC 时最容易卡在这里。</span></li>
+  <li><input type="checkbox"><span><b>GitHub 令牌</b>：能读写 <code>{{REPO}}</code> 的 Contents、Issues、Pull requests。建议用机器人账号的细粒度令牌；如果用个人令牌，飞轮开的 issue 和 PR 都会以这个人的名义出现。</span></li>
+  <li><input type="checkbox"><span><b>数据不丢</b>：正式环境的数据库本身有持久化。PR 环境的数据库没有持久盘，必须加备份（见 2.4）。</span></li>
+</ul>
+
+<h2 id="platform">2. 平台侧（每个环境做一次）</h2>
+<h3>2.1 <span class="who admin">管理员</span> 登记 claude-pure 工具沙箱</h3>
+<p>镜像由 <code>Dockerfile.tools.claude-pure</code> 构建（用 <code>--with-claude-pure</code> 起的 PR 环境会自动构建）。用仓库里自带的幂等 SQL 登记，把占位符换成镜像地址：</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl>sed "s|__CLAUDE_PURE_IMAGE__|{{CLAUDE_PURE_IMAGE}}|g" \
+  deploy/k8s/acs-app-preview/sandbox-service-spec-claude-pure.sql | psql -v ON_ERROR_STOP=1 "&lt;本环境数据库连接串&gt;"</pre></div>
+<p>这个 SQL 会强制几项不变量：只开 8080 端口、启动入口固定、<code>/by</code> 和持久的家目录都挂上。登记后，先用任意账号发一轮对话，让平台为新镜像生成 MicroVM 模板。第一次会因为 <code>SANDBOX_TEMPLATE_PREPARING</code> 失败，等一两分钟再试即可。</p>
+
+<h3>2.2 <span class="who admin">管理员</span> 把研发助手绑定到 Claude Code harness</h3>
+<p>3.1 建好员工、拿到员工 ID 之后再做。往系统参数 <code>BYAI_ASSISTANT_CONFIG</code> 的 <code>harnessAssistants</code> 里加一项（已有其他项就追加，不要覆盖）：</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl>{"id": "{{EMP_ID}}", "name": "{{EMP_NAME}}", "harness": "claude-code", "defaultSandboxRef": "byclaw-tools-claude-pure"}</pre></div>
+<p>BE 会把系统参数缓存在 Redis 里，所以改完数据库后要清掉这条缓存：</p>
+<div class="box"><button class="copy">复制</button><pre>redis-cli -a "$REDIS_PASSWORD" --no-auth-warning hdel byai:SystemConfig:paramCode BYAI_ASSISTANT_CONFIG</pre></div>
+
+<h3>2.3 <span class="who admin">管理员</span> 模型协议</h3>
+<p>给研发助手用的模型，确认 <code>model_protocol = Anthropic</code>，并且 <code>in_params</code> 里有 <code>"providerName": "Anthropic"</code>。改了之后同样要清 Redis 里这个模型的缓存（<code>byai:aimodel:config</code> 里对应的字段），或者直接重启 BE。</p>
+
+<h3>2.4 <span class="who admin">管理员</span> 数据库备份（只有 PR 环境需要）</h3>
+<p>PR 环境的数据库没挂持久盘，所以加一个每天凌晨的备份任务。集群里没有默认存储类，必须显式写 <code>alicloud-disk-essd</code>：</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl>NS={{HUB_NS}}; R={{HUB_RELEASE}}
+cat &lt;&lt;YAML | kubectl apply -f -
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: {name: hub-backup, namespace: $NS}
+spec: {storageClassName: alicloud-disk-essd, accessModes: [ReadWriteOnce], resources: {requests: {storage: 20Gi}}}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: {name: hub-db-backup, namespace: $NS}
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Asia/Shanghai
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          imagePullSecrets: [{name: byclaw-acr}]
+          containers:
+          - name: dump
+            image: {{PG_IMAGE}}
+            command: ["sh","-c","set -e; f=/backup/hub-\$(date +%Y%m%d-%H%M).dump; pg_dump -h $R-postgres -U gaussdb -d byclaw_loadtest -Fc -Z 9 -f \$f.part &amp;&amp; mv \$f.part \$f; ls -1t /backup/hub-*.dump | tail -n +8 | xargs -r rm -f; ls -la /backup"]
+            env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: pr-runtime-secret, key: DB_PASS}}}]
+            volumeMounts: [{name: backup, mountPath: /backup}]
+          volumes: [{name: backup, persistentVolumeClaim: {claimName: hub-backup}}]
+YAML
+kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre></div>
+<p>恢复步骤见《操作手册》第 7 节。</p>
+
+<h2 id="account">3. 账号侧</h2>
+<ul class="steps" data-key="account">
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.1 建员工</b>：用 <code>{{ACCOUNT}}</code> 登录，新建个人数字员工「{{EMP_NAME}}」。人设写：「你是研发助手。在 {{REPO}} 上完成研发任务：定位问题，只改必要的文件，运行相关测试，按约定开草稿 PR 并验证。」记下员工 ID，填到参数表里，然后请管理员做 2.2。</span></li>
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.2 选模型</b>：员工的默认模型选 2.3 那个 Anthropic 协议模型。注意：定时任务发起的会话不会指定模型，用的就是这里的默认模型。</span></li>
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.3 个人参数</b>：在「个人参数」里加两项：<code>GH_TOKEN</code>（GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>（reviewer kubeconfig 的单行 base64，用 <code>base64 -w0 &lt;文件&gt;</code> 生成）。Claude Code 的 Bash 能读到个人参数，只有 <code>ANTHROPIC_*</code>、<code>CLAUDE_*</code> 这类保留名会被过滤掉。</span></li>
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.4 装技能</b>：导入 <code>byclaw-pr-verify-v5-skill.zip</code>，装到这个员工上。同名技能已经存在的话导入会失败，这时改个名字再导入，并把下面提示词里的技能名一起改掉（参数表里的「技能名」）。</span></li>
+</ul>
+
+<h2 id="memory">4. 写长期记忆（发两条消息）</h2>
+<p><span class="who">研发助手</span> 记忆按「用户 + 项目」分开保存。下面两条消息要在<b>不属于任何项目的单聊</b>里发，因为定时任务发起的会话用的就是这一份记忆。以后如果你在某个项目空间里和它对话，要在那个项目里再发一遍。</p>
+<h3>4.1 受保护的环境</h3>
+<div class="box"><button class="copy">复制</button><pre data-tpl>请把这条规则写进你的长期记忆：命名空间 {{HUB_NS}} 是你自己所在的环境（研发大本营），任何时候都不要 teardown、删除或改动它；技能 list 里看到它时当作“受保护”。另外 PR_REVIEW_RUNS 固定用 ~/pr-review-runs。写完把记忆全文贴给我。不要起环境，不要往 GitHub 发任何东西。</pre></div>
+<p>如果这个环境不是 PR 环境（例如正式的百应），把参数表里的「受保护命名空间」填成「无」，这条消息可以不发。</p>
+<h3>4.2 对话开发约定</h3>
+<div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-conventions"></pre></div>
+
+<h2 id="check">5. 体检</h2>
+<p><span class="who">研发助手</span> 发下面这条消息，每一项都要通过：</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl>用 {{SKILL}} 技能做一次准备检查，不要起任何新环境、不要往 GitHub 发任何东西：
+1. 按技能第 0 节装好 kubectl、acsctl、gh（gh 需要 &gt;= 2.99），配置好 KUBECONFIG。
+2. 运行并告诉我结果：kubectl auth can-i create namespace；gh auth status（不要打印令牌）；gh api user -q .login；python3 $SKILL/scripts/pr-review.py --help 的前几行；python3 $SKILL/scripts/pr-review.py list。
+最后用一张表汇总每项是否通过。</pre></div>
+<table>
+  <tr><th>项</th><th>应当看到</th><th>不对时</th></tr>
+  <tr><td>can-i create namespace</td><td><code>yes</code></td><td>kubeconfig 参数错了，或者 MicroVM 连不上集群 API（网络问题，找管理员）</td></tr>
+  <tr><td>gh auth status / login</td><td>以预期的 GitHub 账号登录</td><td>检查 <code>GH_TOKEN</code> 参数</td></tr>
+  <tr><td>pr-review.py list</td><td>列出现有环境，受保护的那个被标出来</td><td>技能没装对，或者技能名对不上</td></tr>
+</table>
+
+<h2 id="tasks">6. 定时任务（三条）</h2>
+<p>三条任务都交给 {{EMP_NAME}}，提示词见下面的折叠块。创建方式二选一：</p>
+<h3>6.1 <span class="who me">你</span> 在界面里建</h3>
+<p>打开「定时任务」→ 新建 → 名称、时间按下表填 → 提示词框里先 @{{EMP_NAME}}，再粘贴对应的提示词。</p>
+<table>
+  <tr><th>名称</th><th>时间</th><th>提示词</th></tr>
+  <tr><td>飞轮·收单与修复</td><td>每天 06:00</td><td>见下方「收单」</td></tr>
+  <tr><td>飞轮·接力</td><td>每 1 小时（实际约每 2 小时一次，见第 9 节）</td><td>见下方「接力」</td></tr>
+  <tr><td>飞轮·夜间回归</td><td>每天 02:00</td><td>见下方「夜间回归」</td></tr>
+</table>
+<details><summary>收单提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-intake"></pre></div></details>
+<details><summary>接力提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-relay"></pre></div></details>
+<details><summary>夜间回归提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-nightly"></pre></div></details>
+
+<h3>6.2 <span class="who admin">管理员</span> 用脚本一次建好</h3>
+<p>在任何能访问这个环境 BE 的机器上，用 Node 18 及以上版本运行。脚本会以 {{ACCOUNT}} 的身份调用和界面相同的接口；已存在同名任务时改为更新，不会重复创建。</p>
+<div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-script"></pre></div>
+<div class="box"><button class="copy">复制</button><pre data-tpl>BE={{BE_URL}} ACCOUNT={{ACCOUNT}} PASSWORD='&lt;密码&gt;' node flywheel-tasks.mjs</pre></div>
+
+<h2 id="accept">7. 验收</h2>
+<ul class="steps" data-key="accept">
+  <li><input type="checkbox"><span><b>接力能触发</b>：在「定时任务」里对「飞轮·接力」点「立即运行」。约 1 分钟后它会新建一个会话，回复「无需接力」。它应当先准备环境、读过进度文件、跑过 list，而不是直接作答。</span></li>
+  <li><input type="checkbox"><span><b>一个真实 bug</b>：挑一个页面上能看到现象的 open issue，发下面这条消息。验收标准：issue 上有修复前的证据，草稿 PR 上有修复前后对照（fix verified），验证环境拆干净，场景进了回归库。参考耗时约 1 小时 40 分钟。</span></li>
+  <li><input type="checkbox"><span><b>第一晚</b>：第二天早上看 02:00 夜间回归的会话和 06:00 收单的会话，确认都有结论。</span></li>
+</ul>
+<div class="box"><button class="copy">复制</button><pre data-tpl>用 {{SKILL}} 技能按 SOP A 修复 https://github.com/{{REPO}}/issues/&lt;编号&gt;，目标分支 {{BRANCH}}。
+开工前在 {{STATE_DIR}}/.state/byclaw-issue-processed.json 里把这个编号记为 in_progress，并按对话开发约定建进度文件（归属：对话）。
+只开草稿 PR；修复前场景必须失败、修复后必须通过（compare = fix verified）；通过后把场景另存到 {{STATE_DIR}}/regression/&lt;编号&gt;-&lt;短名&gt;.cjs；验证环境用完 teardown。
+每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。
+最后汇报 issue 证据链接、PR 链接、compare 结论、没覆盖到的地方、耗时。</pre></div>
+
+<h2 id="move">8. 搬迁与下线</h2>
+<table>
+  <tr><th>要做的</th><th>怎么做</th></tr>
+  <tr><td>暂停飞轮</td><td>「定时任务」里把三条任务关掉；对话里正在做的活说「交给飞轮」或者直接放着，进度文件都还在</td></tr>
+  <tr><td>清理环境</td><td>对研发助手说「list 一下，把进度文件里记录过的环境都 teardown，别人的不要动」</td></tr>
+  <tr><td>带走回归库和去重记录</td><td>它们在旧环境这个账号的 <code>{{STATE_DIR}}</code> 下（<code>regression/</code>、<code>.state/</code>），不会自动跟过去。让旧环境的研发助手打包成一个文件，再在新环境里解开；或者把回归库放进一个 Git 仓库（建议，见第 9 节）</td></tr>
+  <tr><td>新环境开机</td><td>按本页 1 到 7 节重做一遍；第 6 节的去重下限（issue 编号）改成新环境开始接单的编号</td></tr>
+  <tr><td>旧 PR 环境下线</td><td>确认上面三项都做完后，再拆掉这个环境（PR 环境用 <code>teardown</code>，它的 ALB 和文件系统会一起删除）</td></tr>
+</table>
+
+<h2 id="issues">9. 已知问题（2026-12-17）</h2>
+<table>
+  <tr><th>问题</th><th>影响</th><th>处理</th></tr>
+  <tr><td>「每 N 小时」任务实际每 2N 小时跑一次</td><td>接力从每小时变成每 2 小时</td><td>百应定时任务的 bug：上次运行时间比下一次调度晚了零点几秒，导致那一次被跳过（<code>ScanSourceTriggerEvaluator.java</code> 第 125–128 行）。可以交给飞轮去修</td></tr>
+  <tr><td>模型中转偶尔回空内容</td><td>一轮几秒就「结束」，回答为空</td><td>先发「只回复：在线」测试；不行就换备用模型，开新会话重发</td></tr>
+  <tr><td>新会话 PATH 里没有 <code>~/.local/bin</code></td><td>它会说「沙箱里没有 kubectl」</td><td>提示词和记忆里都已经写了「先准备环境」</td></tr>
+  <tr><td>工具沙箱没有前端 node_modules</td><td>跑不了仓库自带的 jest</td><td>单元测试只能用最小桩跑；完整测试要靠 CI 或人</td></tr>
+  <tr><td>回归库和去重记录存在某个用户自己的盘上</td><td>换账号或换环境时要手动搬</td><td>建议改成放进一个 Git 仓库，让夜间回归从仓库读、修复后往仓库提交</td></tr>
+  <tr><td>群聊里 @研发助手</td><td>还没验证过</td><td>先在群里拿一个小问题试一次</td></tr>
+</table>
+</main>
+</div>
+<script>
+const PARAMS = [
+  ['ENV_NAME', '环境名称', 'ACS 测试集群 · #505 PR 环境（大本营）'],
+  ['BE_URL', 'BE 地址（脚本用，含 /byaiService）', 'http://<本环境入口>/byaiService'],
+  ['ACCOUNT', '运行飞轮的账号', 'bench001'],
+  ['EMP_ID', '研发助手员工 ID', '721000001'],
+  ['EMP_NAME', '研发助手名称', '研发助手(Claude)'],
+  ['SKILL', '技能名（导入后的名字）', 'byclaw:byclaw-pr-verify-v5'],
+  ['REPO', 'GitHub 仓库', 'beyonai/ByClaw'],
+  ['BRANCH', '目标分支', 'D0.7.0'],
+  ['ISSUE_FLOOR', '只接编号 ≥ 这个数的 issue', '524'],
+  ['STATE_DIR', '飞轮状态目录（回归库、去重记录）', '/by/.shared/project_-1'],
+  ['HUB_NS', '受保护命名空间（非 PR 环境填“无”）', '<大本营命名空间>'],
+  ['HUB_RELEASE', '大本营 release 名（2.4 用）', '<大本营 release>'],
+  ['CLAUDE_PURE_IMAGE', 'claude-pure 镜像（2.1 用）', '<镜像仓库>/byclaw/byclaw-harness:<tag>'],
+  ['PG_IMAGE', '带 pg_dump 的镜像（2.4 用）', '<镜像仓库>/byclaw/pr-seed:20261202'],
+];
+const T = {};
+T.conventions = `请把下面这套「对话开发约定」写进你的长期记忆（新建一个记忆文件，并在 MEMORY.md 加索引行）。这是长期规矩，以后每个会话都要遵守。写完后把记忆文件的全文贴给我核对。不要起环境，不要往 GitHub 发任何东西。
+
+对话开发约定（ByClaw 研发飞轮）：
+1. 归属：在对话里开始改代码、复现或验证时，先建 ~/pr-review-runs/progress-<编号或短名>.md，第一行写「归属：对话」，并记录 SOP 第几步、run 目录、分支、PR、下一步，每完成一步更新。如果关联 GitHub issue，同时在 {{STATE_DIR}}/.state/byclaw-issue-processed.json 里把该编号记为 in_progress，避免定时任务重复处理。
+2. 交接：用户说「交给飞轮」时，把进度文件的归属改成「飞轮」，写清下一步，然后结束；之后由「飞轮·接力」定时任务接着做。用户说「接手 #N」或「#N 做到哪了」时，读进度文件和对应 run 目录的 state.json，从断点继续，归属改回「对话」。
+3. 分支与 PR：修 bug 用 fix/<issue 编号>-<短名>，做功能用 feat/<短名>，都从 {{BRANCH}} 拉；只开草稿 PR，不合并、不转 ready、不推送别人的分支。
+4. 验证：修 bug 按 {{SKILL}} 的 SOP A，必须有修复前失败、修复后通过的对照（compare = fix verified）；做功能按 SOP B，有场景和证据。快速试改动先用 fix-build + use，不必每次推分支。PR 描述里的「验证」一节要等验证做完再写。
+5. 回归库：修复或功能验证通过后，把场景另存到 {{STATE_DIR}}/regression/<编号或短名>.cjs，文件顶部注释写清验证什么、前置条件、对应的 issue 和 PR。
+6. 环境：每个验证环境用完都要 teardown；受保护命名空间 {{HUB_NS}} 永远不要动。
+7. 准备：新会话开始用技能前，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs。`;
+const PREP = `开始前先按 {{SKILL}} 第 0 节准备好环境（工具装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes 再往下做。`;
+T.intake = `【飞轮·收单与修复】扫描 GitHub 仓库 {{REPO}} 的 open issue，每次最多修复 1 个，严格按 {{SKILL}} 的 SOP A 做。
+${PREP}
+规则：
+1. 去重记录 {{STATE_DIR}}/.state/byclaw-issue-processed.json（不存在就创建）。每条记录：编号、时间、result（in_progress / fixed / pr_created / skipped / not_reproduced / failed）、PR 链接、原因。
+2. 用 gh 取 open issue（排除 PR），只看编号 >= {{ISSUE_FLOOR}}、不在去重记录里、没有关联 open PR 的。按编号从小到大逐个评估：范围小、现象能在页面或接口上看到、能在一个仓库内改完的才接；其余记 skipped 并写原因（不处理，不评论）。
+3. 选中 1 个后立即在去重记录里写 in_progress，并新建 ~/pr-review-runs/progress-<编号>.md（第一行「归属：飞轮」）记录进度（SOP A 第几步、run 目录、分支、PR、下一步）；每完成一步更新一次，长时间构建或等待时至少每 30 分钟更新一次。
+4. SOP A：分支环境复现（修复前必须在出问题的那一步失败，否则记 not_reproduced、在 issue 上说明试了什么，然后停）→ evidence --issue 贴复现证据 → 修复并跑模块测试 → 推 fix/<编号>-… 开草稿 PR（Fixes #编号，目标 {{BRANCH}}）→ PR 环境跑同一场景 → compare 必须是 fix verified → evidence 贴到 PR。PR 描述的「验证」一节等验证完成后再写。最多尝试 3 轮修复，仍不通过记 failed 并在 PR 上说明卡在哪里。
+5. 通过后把场景另存为 {{STATE_DIR}}/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件、对应 issue 和 PR），供夜间回归使用。
+6. 只开草稿 PR，不合并、不转 ready、不推送到别人的分支。所有验证环境用完都要 teardown。受保护命名空间 {{HUB_NS}} 永远不要动。
+7. 每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。
+最后汇报：本次评估了哪些 issue、选了哪个、issue 证据链接、PR 链接、compare 结论、跳过项及原因、耗时。没有可处理的就只回复“无新增可处理 issue”。`;
+T.relay = `【飞轮·接力】检查 ~/pr-review-runs/progress-*.md 里没有标记“已完成”的修复或回归任务。
+${PREP}
+- 第一行是「归属：对话」的进度文件属于用户正在对话里做的活，一律跳过，不管多久没更新。
+- 归属为「飞轮」、最后修改时间在 60 分钟以内的，说明可能还有会话在做，跳过。
+- 归属为「飞轮」、超过 60 分钟没更新又没完成的，视为被中断：读进度文件和对应 run 目录的 state.json，按 {{SKILL}} 从记录的下一步接着做完（规则同「飞轮·收单与修复」：只开草稿 PR、compare 必须 fix verified、用完 teardown、受保护命名空间 {{HUB_NS}} 永远不要动），并继续按步骤更新进度文件。一次只接一个。
+- 同时运行 pr-review.py list：只有出现在某个进度文件里（本飞轮自己创建）的环境、且该进度文件已标记“已完成”时，才 teardown 它；任何没出现在进度文件里的环境都不要动。
+没有需要接力的就只回复“无需接力”，不要做别的。`;
+T.nightly = `【飞轮·夜间回归】用 {{SKILL}} 在 {{BRANCH}} 最新代码上跑回归场景库 {{STATE_DIR}}/regression/*.cjs。
+${PREP}
+1. 新建 ~/pr-review-runs/progress-nightly-<日期>.md（第一行「归属：飞轮」）记录进度（每步更新，长等待至少每 30 分钟更新一次）。
+注意：每个场景文件顶部注释写了它对应的 issue/PR。跑之前用 gh pr view 看那个 PR 是否已合并进 {{BRANCH}}：没合并的场景本来就会失败，跳过它，在报告里标“待合并”，不要当成回归。
+2. prepare-branch {{REPO}} {{BRANCH}} --name nightly → build（BUILD_WAIT=480 反复执行）→ deploy → smoke → scenario（baseline）→ 对库里每个场景 scenario <run> <文件> --label nightly。
+3. 失败的场景再跑一次（--label nightly-retry）排除偶发。两次都失败才算回归：先用 gh 查有没有对应的 open issue；没有就写 notes.md（Component / Version or branch / Steps / Expected / Actual / Environment，并注明这是夜间回归发现、上次通过的日期）后用 evidence <run> --new-issue "<现象>" --only <场景>@nightly-retry 开 issue。
+4. 结果写到 {{STATE_DIR}}/regression/reports/<日期>.md：提交号、每个场景通过/失败/偶发/待合并、新开的 issue 链接、耗时。
+5. teardown 环境（受保护命名空间 {{HUB_NS}} 永远不要动），把进度文件标记“已完成”。
+最后汇报一张结果表。场景库为空时只跑 baseline 并照样汇报。`;
+T.script = `// flywheel-tasks.mjs — 以 ACCOUNT 身份创建或更新三条飞轮定时任务（Node 18+，无依赖）
+// 用法：BE=<…/byaiService> ACCOUNT=<账号> PASSWORD=<密码> node flywheel-tasks.mjs
+import crypto from 'node:crypto';
+const { BE, ACCOUNT, PASSWORD } = process.env;
+if (!BE || !ACCOUNT || !PASSWORD) throw new Error('需要 BE、ACCOUNT、PASSWORD');
+const md5 = (s) => crypto.createHash('md5').update(s).digest('hex');
+const lr = await fetch(BE + '/system/session/loginByUsername', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ loginType: '1', accountCode: ACCOUNT, accountPwd: md5(PASSWORD + '{' + ACCOUNT + '}') }) });
+const lb = await lr.json(); if (lb.code !== 0) throw new Error('登录失败：' + lb.msg);
+const H = { 'Content-Type': 'application/json', 'Beyond-Token': lb.token, 'SSO-TOKEN': lb.ssoToken ?? '', 'x-session-id': lb.sessionId ?? '',
+  Cookie: lr.headers.getSetCookie().map((v) => v.split(';')[0]).join('; ') };
+const post = async (p, b) => (await fetch(BE + '/devloop/' + p, { method: 'POST', headers: H, body: JSON.stringify(b) })).json();
+const emp = [{ id: 'DIG_EMPLOYEE_{{EMP_ID}}', resourceId: '{{EMP_ID}}', resourceName: '{{EMP_NAME}}', resourceType: 'DIG_EMPLOYEE' }];
+const TASKS = [
+  { name: '飞轮·收单与修复', cron: '0 6 * * *', schedule: { mode: 'periodic', periodType: 'daily', time: '06:00' }, text: __INTAKE__ },
+  { name: '飞轮·接力', cron: '0 */1 * * *', schedule: { mode: 'interval', intervalUnit: 'hour', intervalValue: 1 }, text: __RELAY__ },
+  { name: '飞轮·夜间回归', cron: '0 2 * * *', schedule: { mode: 'periodic', periodType: 'daily', time: '02:00' }, text: __NIGHTLY__ },
+];
+const list = await post('source/list', { onlyMine: true, pageNum: 1, pageSize: 200 });
+const rows = list.data?.list ?? list.data?.records ?? list.data ?? [];
+for (const t of TASKS) {
+  const config = JSON.stringify({ chatContent: t.text, resourceList: emp, schedule: t.schedule });
+  const old = (Array.isArray(rows) ? rows : []).find((r) => r.sourceName === t.name);
+  const r = old
+    ? await post('source/update', { sourceId: Number(old.sourceId), sourceName: t.name, cronExpr: t.cron, config })
+    : await post('source/create', { sourceName: t.name, sourceType: 'chat', cronExpr: t.cron, enabled: '1', config });
+  console.log((old ? '更新 ' : '创建 ') + t.name + '：' + (r.code === 0 ? 'ok ' + (r.data?.sourceId ?? old?.sourceId ?? '') : '失败 ' + r.msg));
+}`;
+const form = document.getElementById('params-form');
+const saved = JSON.parse(localStorage.getItem('flywheel-setup-params') || '{}');
+for (const [k, label, def] of PARAMS) {
+  const l = document.createElement('label'); l.textContent = label;
+  const i = document.createElement('input'); i.id = 'p-' + k; i.value = saved[k] ?? def; i.addEventListener('input', render);
+  l.appendChild(i); form.appendChild(l);
+}
+const vals = () => Object.fromEntries(PARAMS.map(([k]) => [k, document.getElementById('p-' + k).value]));
+const fill = (s, v) => s.replace(/\{\{([A-Z_]+)\}\}/g, (m, k) => (k in v ? v[k] : m));
+document.querySelectorAll('pre[data-tpl]:not([id])').forEach((p) => { p.dataset.src = p.textContent; });
+function render() {
+  const v = vals(); localStorage.setItem('flywheel-setup-params', JSON.stringify(v));
+  document.querySelectorAll('pre[data-tpl]:not([id])').forEach((p) => { p.textContent = fill(p.dataset.src, v); });
+  for (const k of ['conventions', 'intake', 'relay', 'nightly']) document.getElementById('tpl-' + k).textContent = fill(T[k], v);
+  document.getElementById('tpl-script').textContent = fill(T.script, v)
+    .replace('__INTAKE__', JSON.stringify(fill(T.intake, v))).replace('__RELAY__', JSON.stringify(fill(T.relay, v))).replace('__NIGHTLY__', JSON.stringify(fill(T.nightly, v)));
+  for (const [node, src] of TEXT_NODES) node.nodeValue = fill(src, v);
+}
+const TEXT_NODES = [];
+{
+  const walker = document.createTreeWalker(document.querySelector('main'), NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement.closest('pre, script, .params') || !n.nodeValue.includes('{{') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) TEXT_NODES.push([n, n.nodeValue]);
+}
+render();
+document.querySelectorAll('.copy').forEach((b) => b.addEventListener('click', () => {
+  navigator.clipboard.writeText(b.parentElement.querySelector('pre').innerText).then(() => {
+    b.textContent = '已复制'; b.classList.add('done'); setTimeout(() => { b.textContent = '复制'; b.classList.remove('done'); }, 1500); });
+}));
+document.querySelectorAll('.steps').forEach((list) => {
+  const key = 'flywheel-setup-' + list.dataset.key; const st = JSON.parse(localStorage.getItem(key) || '[]');
+  list.querySelectorAll('li').forEach((li, i) => {
+    const box = li.querySelector('input'); box.checked = !!st[i]; li.classList.toggle('checked', box.checked);
+    box.addEventListener('change', () => { li.classList.toggle('checked', box.checked);
+      localStorage.setItem(key, JSON.stringify([...list.querySelectorAll('input')].map((x) => x.checked))); });
+  });
+});
+</script>
+</body>
+</html>
