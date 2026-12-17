@@ -60,6 +60,7 @@
   <a href="#tasks">6. 定时任务</a>
   <a href="#accept">7. 验收</a>
   <a href="#move">8. 搬迁与下线</a>
+  <a href="#market">8.5 上架企业市场</a>
   <a href="#issues">9. 已知问题</a>
 </nav>
 <main>
@@ -230,6 +231,21 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>新环境开机</td><td>按本页 1 到 7 节重做一遍；参数表里的「环境短名」换一个新的；台账在 GitHub 上，两个环境不会重复认领同一个 issue</td></tr>
   <tr><td>旧 PR 环境下线</td><td>确认上面三项都做完后，再拆掉这个环境（PR 环境用 <code>teardown</code>，它的 ALB 和文件系统会一起删除）</td></tr>
 </table>
+
+<h2 id="market">8.5 上架企业市场（给同事用）</h2>
+<div class="warn">要在正式的百应上做：需要 #505（Claude Code harness）已经发版，同事用自己的账号登录。大本营是 PR 环境、只有 bench 账号，只能用来演练。</div>
+<table>
+  <tr><th>步骤</th><th>谁</th><th>做什么</th></tr>
+  <tr><td>1</td><td>你</td><td>把研发助手的默认模型换成<b>企业或公共的</b> Anthropic 协议模型。个人模型同事用不了，定时任务和不选模型的对话都会用默认模型</td></tr>
+  <tr><td>2</td><td>你</td><td>员工卡片上点「发布」，选范围（全公司或部门），提交。绑定的三个技能会被一起复制成企业技能，名字自动加 <code>_企业</code> 后缀；技能和员工规范都按名字前缀找技能，改名不影响使用</td></tr>
+  <tr><td>3</td><td>审核人</td><td>审批通过后生成企业副本，<b>员工 ID 是新的</b></td></tr>
+  <tr><td>4</td><td>管理员</td><td>把企业副本的 ID 加进 <code>BYAI_ASSISTANT_CONFIG.harnessAssistants</code>（<code>harness: claude-code</code>，<code>defaultSandboxRef: byclaw-tools-claude-pure</code>），再清 Redis 里的缓存（见 2.2）。<b>漏了这一步，同事用到的副本不会走 Claude Code</b></td></tr>
+  <tr><td>5</td><td>管理员</td><td>把验证集群的 reviewer kubeconfig（单行 base64）发给要用的同事；仓库里确认 5 个 <code>flywheel:*</code> 标签已建好（2.4）</td></tr>
+  <tr><td>6</td><td>同事</td><td>在「个人参数」里配 <code>GH_TOKEN</code>（自己的 GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>，然后直接跟研发助手说话。第一次会自动生成配置（环境短名 = 自己的工号），缺参数时它会提示，不用看部署文档</td></tr>
+  <tr><td>7</td><td>你</td><td>自动飞轮（四条定时任务）只在<b>一个</b>账号上建，建议用团队服务账号；其他同事用人工飞轮。GitHub 台账是共用的，认领规则保证不会两个人修同一个 issue</td></tr>
+  <tr><td>8</td><td>你</td><td>以后改技能或员工规范：在你自己的个人员工上改好、验证，再在卡片上点「发布更新」，审核通过后企业副本整体替换</td></tr>
+</table>
+<p>每个同事各有自己的家目录、进度文件、看板（同一份 GitHub 台账，各自的看板链接）和回归库。回归库要团队共享的话，建议放进代码仓库（待定）。</p>
 
 <h2 id="issues">9. 已知问题（2026-12-17）</h2>
 <table>
