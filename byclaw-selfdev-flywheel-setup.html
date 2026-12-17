@@ -172,7 +172,7 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
 </details>
 
 <h2 id="memory">4. 初始化（第一次对话自动完成）</h2>
-<p><span class="who">研发助手</span> 不用发特殊消息。任何人第一次跟研发助手说研发相关的事，它都会先走技能里的「首次使用」：</p>
+<p><span class="who">研发助手</span> 不用发特殊消息。员工规范规定：每个新会话的第一条消息（不管说什么，包括打招呼），研发助手都先加载飞轮技能运行 <code>fw.py ensure</code>；还没设置好（<code>setupRequired</code>）就先走技能里的「首次使用」，<b>设置完成前只回答和设置有关的问题</b>。已设置好的用户只多花几秒做这次检查。</p>
 <ol>
   <li><b>体检</b>（<code>fw.py doctor</code>）：自动装好 kubectl、gh 和 gh 包装器；检查个人参数、集群权限、GitHub 写权限、仓库状态标签、百应接口令牌。缺个人参数会停下并告诉用户去哪里配。</li>
   <li><b>关注范围</b>：列出仓库已有的标签让用户选（GitHub 搜索语法，如 <code>label:area/fe</code>、<code>assignee:@me</code>），也可以先看全部。</li>
