@@ -36,8 +36,14 @@
    "group": "byclaw",
    "file": "byclaw-selfdev-flywheel-manual.html",
    "date": "2026-12-17",
-   "title": "百应自研发飞轮 · 操作手册",
-   "desc": "研发助手(Claude) 在百应里自动收 bug、复现、修复、开草稿 PR、验证和夜间回归；怎么用、看哪里、出问题怎么办。"
+   "title": "百应自研发飞轮 · 操作手册（人工 + 自动）",
+   "desc": "一个流程两种驱动：对话里的人工飞轮和定时任务的自动飞轮，共用状态标签、质量关卡、回归库和任务看板；你在哪里介入、怎么交接、怎么防重跑漏跑。",
+   "older": [
+    [
+     "byclaw-selfdev-flywheel-manual-v1.html",
+     "2026-12-17"
+    ]
+   ]
   },
   {
    "group": "byclaw",

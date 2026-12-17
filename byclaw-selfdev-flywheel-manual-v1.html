@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>百应自研发飞轮 · 操作手册</title>
+<style>
+  :root { --ink:#1d1d1f; --mute:#6e6e73; --line:#e5e5ea; --bg:#fbfbfd; --card:#fff; --accent:#0a66c2; --ok:#1a7f37; --warn:#b35900; --code:#f5f5f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.7 -apple-system,BlinkMacSystemFont,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { display:grid; grid-template-columns:240px 1fr; max-width:1180px; margin:0 auto; }
+  nav { position:sticky; top:0; align-self:start; height:100vh; overflow:auto; padding:28px 16px 28px 24px; border-right:1px solid var(--line); }
+  nav b { display:block; font-size:13px; color:var(--mute); margin-bottom:8px; }
+  nav a { display:block; color:var(--ink); text-decoration:none; font-size:14px; padding:4px 8px; border-radius:6px; }
+  nav a:hover { background:#eef3fb; color:var(--accent); }
+  main { padding:32px 44px 80px; min-width:0; }
+  h1 { font-size:28px; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 24px; }
+  h2 { font-size:20px; margin:44px 0 12px; padding-top:8px; border-top:1px solid var(--line); }
+  h3 { font-size:16px; margin:24px 0 8px; }
+  p { margin:8px 0; }
+  a { color:var(--accent); }
+  table { border-collapse:collapse; width:100%; margin:10px 0; background:var(--card); font-size:14px; }
+  th, td { border:1px solid var(--line); padding:8px 10px; text-align:left; vertical-align:top; }
+  th { background:#f2f2f7; font-weight:600; }
+  td:first-child, th:first-child { white-space:nowrap; }
+  code { background:var(--code); padding:1px 5px; border-radius:4px; font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .box { position:relative; background:var(--code); border:1px solid var(--line); border-radius:8px; margin:10px 0; }
+  .box pre { margin:0; padding:12px 14px; overflow:auto; font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace; white-space:pre-wrap; }
+  .copy { position:absolute; top:6px; right:6px; border:1px solid var(--line); background:#fff; border-radius:6px; font-size:12px; padding:2px 8px; cursor:pointer; }
+  .copy.done { color:var(--ok); border-color:var(--ok); }
+  .note { border-left:3px solid var(--accent); background:#eef3fb; padding:8px 12px; border-radius:0 6px 6px 0; margin:12px 0; }
+  .warn { border-left:3px solid var(--warn); background:#fff4e5; padding:8px 12px; border-radius:0 6px 6px 0; margin:12px 0; }
+  .steps { list-style:none; padding:0; margin:8px 0; }
+  .steps li { display:flex; gap:10px; align-items:flex-start; padding:6px 0; }
+  .steps input { margin-top:6px; width:16px; height:16px; flex:none; }
+  .steps li.checked span { color:var(--mute); text-decoration:line-through; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:10px 0; }
+  details summary { cursor:pointer; font-weight:600; }
+  .flow { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:16px 0; }
+  .node { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; font-size:14px; box-shadow:0 1px 2px rgba(0,0,0,.04); }
+  .node.me { border-color:var(--warn); background:#fff8ef; }
+  .node small { display:block; color:var(--mute); font-size:12px; }
+  .arrow { color:var(--mute); }
+  .tag { display:inline-block; font-size:12px; padding:0 7px; border-radius:10px; background:#e8f5ec; color:var(--ok); }
+  .tag.me { background:#fff1e0; color:var(--warn); }
+  @media (max-width:860px) { .wrap { grid-template-columns:1fr; } nav { position:static; height:auto; border-right:0; border-bottom:1px solid var(--line); } main { padding:24px 18px 60px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav>
+  <a href="index.html" style="color:#6e6e73;font-size:13px;margin-bottom:12px">← 工作报告首页</a>
+  <b>目录</b>
+  <a href="#overview">1. 一图看懂</a>
+  <a href="#hub">2. 大本营在哪</a>
+  <a href="#daily">3. 日常怎么用</a>
+  <a href="#tasks">4. 三个定时任务</a>
+  <a href="#example">5. 真实例子：#524</a>
+  <a href="#decide">6. 你要做的决定</a>
+  <a href="#trouble">7. 出问题怎么办</a>
+  <a href="#rules">8. 规矩与边界</a>
+  <a href="#limits">9. 已知限制与下一步</a>
+  <a href="#appendix">10. 附录：配置清单</a>
+</nav>
+<main>
+<h1>百应自研发飞轮 · 操作手册</h1>
+<p class="sub">研发助手(Claude) 在百应里自己收 bug、复现、修复、开草稿 PR、验证、留回归场景；你只看结果、合并。2026-12-17 首次走通。</p>
+
+<h2 id="overview">1. 一图看懂</h2>
+<div class="flow">
+  <div class="node">GitHub issue<small>你或夜间回归开的</small></div><span class="arrow">→</span>
+  <div class="node">06:00 收单<small>每天挑 1 个</small></div><span class="arrow">→</span>
+  <div class="node">复现<small>修复前必须失败</small></div><span class="arrow">→</span>
+  <div class="node">修复 + 草稿 PR</div><span class="arrow">→</span>
+  <div class="node">PR 环境验证<small>修复后必须通过</small></div><span class="arrow">→</span>
+  <div class="node me">你审核、合并</div><span class="arrow">→</span>
+  <div class="node">场景进回归库</div><span class="arrow">→</span>
+  <div class="node">02:00 夜间回归<small>失败就开 issue</small></div><span class="arrow">↺</span>
+</div>
+<p>每修好一个 bug，就多一个每晚自动跑的回归场景。中途被打断的活，每小时一次的「接力」会接着做完。</p>
+<p>全程在百应里：研发助手(Claude) 负责干活，<code>byclaw-pr-verify-v5</code> 技能负责起隔离环境和贴证据，定时任务负责触发，会话里看结果。代码、issue 和 PR 仍然在 GitHub。</p>
+
+<h2 id="hub">2. 大本营在哪</h2>
+<table>
+  <tr><th>项目</th><th>值</th></tr>
+  <tr><td>入口</td><td>[大本营公网入口]（HTTP，只在内部传）</td></tr>
+  <tr><td>账号</td><td><code>bench001</code> / <code>[测试账号密码]</code></td></tr>
+  <tr><td>干活的员工</td><td>研发助手(Claude)，员工 ID <code>721000001</code>（Claude Code harness，工具沙箱 claude-pure）</td></tr>
+  <tr><td>个人参数</td><td><code>GH_TOKEN</code>（你的 GitHub 账号）、<code>BYCLAW_PR_REVIEW_KUBECONFIG</code>（测试集群）</td></tr>
+  <tr><td>模型</td><td>默认 claude-sonnet-5-5（721000138）；备用 deepseek-v4-flash-anthropic（11507229）</td></tr>
+  <tr><td>它是什么</td><td>PR #505 分支在测试集群上起的一套 ByClaw，命名空间 <code>[大本营命名空间]</code>，已标记为受保护，研发助手不会拆它</td></tr>
+  <tr><td>数据库备份</td><td>每天北京时间 03:00 自动备份到 20 GiB 云盘，保留 7 份（首份 2026-12-16 23:36）</td></tr>
+</table>
+<div class="warn">大本营的数据库本身没有挂持久盘。数据库 Pod 一旦重启，员工、个人参数、定时任务、会话都会回到种子状态，只能从备份恢复（见第 7 节）。</div>
+
+<h2 id="daily">3. 日常怎么用</h2>
+<h3>3.1 交一个 bug，三选一</h3>
+<ul class="steps" data-key="submit">
+  <li><input type="checkbox"><span><b>最省事：</b>在 GitHub 的 beyonai/ByClaw 开一个 issue（编号 ≥ 524），写清现象、怎么操作、期望什么。第二天 06:00 会被自动收单。</span></li>
+  <li><input type="checkbox"><span><b>想马上做：</b>开完 issue 后，在百应「定时任务」页找到「飞轮·收单与修复」，在卡片的「⋯」菜单里点「立即运行」。</span></li>
+  <li><input type="checkbox"><span><b>直接交代：</b>登录大本营，选研发助手(Claude)，发下面这句话（把链接换掉）：</span></li>
+</ul>
+<div class="box"><button class="copy">复制</button><pre>用 byclaw:byclaw-pr-verify-v5 技能按 SOP A 修复 https://github.com/beyonai/ByClaw/issues/&lt;编号&gt;，目标分支 D0.7.0。
+开工前在 /by/.shared/project_-1/.state/byclaw-issue-processed.json 里把这个编号记为 in_progress，并在 ~/pr-review-runs/progress-&lt;编号&gt;.md 记录进度（每步更新）。
+只开草稿 PR；修复前场景必须失败、修复后必须通过（compare = fix verified）；通过后把场景另存到 /by/.shared/project_-1/regression/&lt;编号&gt;-&lt;短名&gt;.cjs；验证环境用完 teardown；大本营永远不要动。
+每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。
+最后汇报 issue 证据链接、PR 链接、compare 结论、没覆盖到的地方、耗时。</pre></div>
+<div class="note">写 issue 时，如果复现依赖特殊条件（时区、某个账号、某种数据），直接写进复现步骤里。研发助手会照着写场景，条件越清楚，复现越稳。</div>
+
+<h3>3.2 看进度</h3>
+<table>
+  <tr><th>想看</th><th>去哪</th></tr>
+  <tr><td>它正在干什么</td><td>百应会话列表里对应的会话（定时任务发起的会话以任务名作标题）；也可以在「定时任务 → 运行记录」点「查看会话」</td></tr>
+  <tr><td>做到哪一步</td><td>问研发助手「看一下 progress-&lt;编号&gt;.md」</td></tr>
+  <tr><td>复现证据</td><td>issue 下的评论：步骤表、截图、录屏、场景脚本</td></tr>
+  <tr><td>修复证据</td><td>草稿 PR 下的评论：修复前后对照表、截图、录屏</td></tr>
+  <tr><td>每晚回归结果</td><td>夜间回归会话的结果表，或 <code>/by/.shared/project_-1/regression/reports/&lt;日期&gt;.md</code></td></tr>
+</table>
+<p>一次修复大约 1.5 到 2 小时，主要花在构建、部署和预热上。</p>
+
+<h3>3.3 收尾（你来做）</h3>
+<ul class="steps" data-key="finish">
+  <li><input type="checkbox"><span>打开草稿 PR，看改动和修复前后对照证据。</span></li>
+  <li><input type="checkbox"><span>觉得可以：转 ready、合并。觉得不行：在 PR 上留意见，再对研发助手说「按 PR #N 的意见改，再验证一遍」。</span></li>
+  <li><input type="checkbox"><span>合并后什么都不用做：它的场景已经在回归库里，从当晚开始每晚跑。</span></li>
+</ul>
+
+<h2 id="tasks">4. 三个定时任务</h2>
+<p>都在 bench001 的「定时任务」页，都交给研发助手(Claude)。在页面上可以暂停、立即运行、改时间。</p>
+<table>
+  <tr><th>名称</th><th>时间</th><th>做什么</th><th>没活时</th></tr>
+  <tr><td>飞轮·收单与修复（ByClaw issue）</td><td>每天 06:00</td><td>从编号 ≥ 524、没处理过、没有关联 open PR 的 open issue 里挑 1 个，按 SOP A 修到草稿 PR；不适合自动修的记成 skipped 并写明原因</td><td>回复「无新增可处理 issue」</td></tr>
+  <tr><td>飞轮·接力</td><td>每小时整点</td><td>找超过 60 分钟没更新、又没完成的进度文件，接着做完；只清理飞轮自己建的遗留环境</td><td>回复「无需接力」</td></tr>
+  <tr><td>飞轮·夜间回归</td><td>每天 02:00</td><td>用 D0.7.0 最新代码起环境，跑回归库里所有已合并的场景；失败的重跑一次，两次都失败才开 issue（06:00 收单会接手）</td><td>只跑基准场景并汇报</td></tr>
+</table>
+<p>另有一个系统任务，不在页面上：每天 03:00 备份大本营数据库。</p>
+<div class="note">想加快飞轮：把「收单与修复」改成每 4 小时一次即可，它一次只修一个，靠去重文件避免撞车。建议先按每天一次观察一周。</div>
+
+<h2 id="example">5. 真实例子：#524（2026-12-16 到 12-17）</h2>
+<table>
+  <tr><th>时间</th><th>发生了什么</th></tr>
+  <tr><td>12-16 22:40</td><td>你建的单次定时任务准点触发，确认后端按北京时间执行；你让研发助手查页面倒计时的问题，它提交了 <a href="https://github.com/beyonai/ByClaw/issues/524">#524</a></td></tr>
+  <tr><td>23:55</td><td>把 #524 交给研发助手（第一次用 claude-sonnet-5-5 时中转返回空内容，换成 deepseek-v4-flash 重发）</td></tr>
+  <tr><td>00:10</td><td>按 D0.7.0 起分支环境，只构建 FE（6 分钟），其余镜像复用</td></tr>
+  <tr><td>00:26</td><td>复现成功：浏览器设成洛杉矶时区，卡片显示「21小时后执行」，按北京时间应约 5 小时；<a href="https://github.com/beyonai/ByClaw/issues/524#issuecomment-7777891778">证据贴到 issue</a></td></tr>
+  <tr><td>00:56</td><td>修复（8 个前端文件，含群聊定时任务里的同一问题），开草稿 <a href="https://github.com/beyonai/ByClaw/pull/525">PR #525</a></td></tr>
+  <tr><td>01:28</td><td>PR 环境跑同一场景通过（显示 4 小时，与北京时间一致），compare = <b>fix verified</b>，<a href="https://github.com/beyonai/ByClaw/pull/525#issuecomment-7779710976">证据贴到 PR</a></td></tr>
+  <tr><td>01:35</td><td>两个验证环境拆除、无遗留；场景存入回归库；去重记录标为 fixed。全程约 1 小时 40 分钟，中间没有人插手</td></tr>
+</table>
+<p>还剩你的一步：审核并合并 PR #525。合并之前，夜间回归会跳过这个场景，标成「待合并」。</p>
+
+<h2 id="decide">6. 你要做的决定</h2>
+<table>
+  <tr><th>决定</th><th>现在的做法</th></tr>
+  <tr><td>合并、转 ready</td><td><span class="tag me">只由你</span> 研发助手只开草稿</td></tr>
+  <tr><td>哪些 issue 交给它</td><td>编号 ≥ 524 的 open issue 都会被评估；不想让它碰的，加一句「不要自动处理」或先关掉</td></tr>
+  <tr><td>节奏和预算</td><td>收单每天 1 个、回归每晚 1 次；同时最多约 2 套验证环境</td></tr>
+  <tr><td>换模型</td><td>默认模型中转不稳时，把研发助手的默认模型换成 deepseek-v4-flash（见 7）</td></tr>
+  <tr><td>GitHub 身份</td><td>用的是你的账号令牌（权限超出所需）；建议换成只给 ByClaw 仓库 Contents/Issues/Pull requests 权限的细粒度令牌</td></tr>
+</table>
+
+<h2 id="trouble">7. 出问题怎么办</h2>
+<table>
+  <tr><th>现象</th><th>原因</th><th>处理</th></tr>
+  <tr><td>研发助手回答是空的，或几秒就「结束」</td><td>模型中转临时故障（12-16 23:39 claude-sonnet-5-5 出现过，约 1.5 小时后恢复）</td><td>先发「只回复：在线」试一下；不行就在模型选择里换成 deepseek-v4-flash-anthropic 再发一次。旧会话里留下了空回答，建议开新会话重发</td></tr>
+  <tr><td>它说「沙箱里没有 kubectl」</td><td>新会话 PATH 没带 <code>~/.local/bin</code></td><td>定时任务提示词已经让它先准备环境；手动发消息时加一句「先按技能第 0 节准备环境」</td></tr>
+  <tr><td>复现不出（not_reproduced）</td><td>数据、账号、时区或分支和报告不一样</td><td>看它在 issue 上写的差异，补充 issue 后从去重文件里删掉这个编号，或者直接手动交代</td></tr>
+  <tr><td>修了 3 轮仍不通过（failed）</td><td>问题超出自动修复能力</td><td>看 PR 上它写的卡点，接手或给方向后让它继续</td></tr>
+  <tr><td>一轮跑了很久没动静</td><td>构建、部署或预热在跑；或者会话真的断了</td><td>超过 60 分钟进度文件没更新，整点的接力会接着做；也可以直接发「继续 #&lt;编号&gt;」</td></tr>
+  <tr><td>夜间回归开了 issue</td><td>D0.7.0 上某个已合并的修复又坏了</td><td>正常情况：06:00 收单会接手；若是场景本身过时，改场景文件或从库里删掉</td></tr>
+  <tr><td>起环境失败，日志里有 <code>FileSystemCountsExceeded</code></td><td>云上文件系统配额（约 20 个，和同事共用）用满</td><td>告诉研发助手「list 看看哪些是飞轮遗留的，拆掉」；别人的环境不要动</td></tr>
+  <tr><td>大本营打不开或数据丢了</td><td>数据库 Pod 重启</td><td>从备份恢复，见下方折叠块（需要有集群权限的人操作）</td></tr>
+</table>
+<details>
+<summary>从备份恢复大本营数据库（运维操作）</summary>
+<p>备份在命名空间 <code>[大本营命名空间]</code> 的 PVC <code>hub-backup</code> 里，文件名 <code>hub-&lt;日期&gt;-&lt;时间&gt;.dump</code>（时间为 UTC）。先停 BE，再用最新一份备份恢复，再启 BE（要恢复更早的，把 <code>head -1</code> 换成具体文件名）：</p>
+<div class="box"><button class="copy">复制</button><pre>NS=[大本营命名空间]; R=[大本营 release]
+kubectl -n $NS scale deploy/$R-be --replicas=0
+cat &lt;&lt;YAML | kubectl apply -f -
+apiVersion: batch/v1
+kind: Job
+metadata: {name: hub-db-restore, namespace: $NS}
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets: [{name: byclaw-acr}]
+      containers:
+      - name: restore
+        image: [内部镜像仓库]/byclaw/pr-seed:20261202
+        command: [&quot;sh&quot;,&quot;-c&quot;,&quot;f=\$(ls -1t /backup/hub-*.dump | head -1); echo restoring \$f; pg_restore -h $R-postgres -U gaussdb -d byclaw_loadtest --clean --if-exists --no-owner \$f; echo done&quot;]
+        env: [{name: PGPASSWORD, valueFrom: {secretKeyRef: {name: pr-runtime-secret, key: DB_PASS}}}]
+        volumeMounts: [{name: backup, mountPath: /backup}]
+      volumes: [{name: backup, persistentVolumeClaim: {claimName: hub-backup}}]
+YAML
+kubectl -n $NS wait --for=condition=complete job/hub-db-restore --timeout=900s; kubectl -n $NS logs job/hub-db-restore | tail -5
+kubectl -n $NS delete job hub-db-restore
+kubectl -n $NS scale deploy/$R-be --replicas=1</pre></div>
+<p>恢复后 Redis 里可能还缓存着旧数据：重启 BE 即可重新加载系统参数和模型。</p>
+</details>
+
+<h2 id="rules">8. 规矩与边界</h2>
+<ul>
+  <li>只开草稿 PR；不合并、不转 ready、不往别人的分支推送。</li>
+  <li>验证环境都是隔离的临时环境（自己的库、Redis、沙箱，数据是脱敏快照），用完就拆；不碰 229、220、by-service 共享测试环境，也不碰生产。</li>
+  <li>大本营 <code>[大本营命名空间]</code> 受保护：研发助手的长期记忆和每条任务提示词里都写了「永远不要动」。</li>
+  <li>贴到 GitHub 的文字由技能过滤，不会出现集群名、内部地址、镜像标签。</li>
+  <li>花费：大本营一直计费；每次修复约 2 套临时环境、各开 1 小时左右；每晚回归 1 套。模型 token 按所选模型计费。</li>
+</ul>
+
+<h2 id="limits">9. 已知限制与下一步</h2>
+<table>
+  <tr><th>限制</th><th>影响</th><th>建议</th></tr>
+  <tr><td>工具沙箱里没有前端 node_modules，跑不了仓库自带的 jest</td><td>单元测试只能用最小桩跑，完整测试要靠人或 CI</td><td>给 claude-pure 镜像预装 FE 依赖，或开一个跑测试的 Job</td></tr>
+  <tr><td>PR 描述的「验证」一节在验证前就写了</td><td>描述可能先于事实</td><td>以 PR 上的证据评论为准；后续在提示词里要求验证完再写这一节</td></tr>
+  <tr><td>定时任务用员工默认模型</td><td>默认中转出故障时，定时任务会空跑</td><td>中转不稳时把默认模型换成 deepseek-v4-flash</td></tr>
+  <tr><td>大本营是一套 PR 环境</td><td>脱敏数据、bench 账号、数据库无持久盘</td><td>PR #505 合并发版后，把研发助手、技能和三个定时任务搬到生产百应</td></tr>
+  <tr><td>GitHub 令牌权限过大</td><td>令牌泄露的影响面过大</td><td>换细粒度令牌，最好用专门的机器人账号</td></tr>
+  <tr><td>只覆盖了页面能看到的问题</td><td>高并发、长时间运行、外部集成（钉钉、计费）类 bug 自动修不了</td><td>这类 issue 会被记成 skipped，留给人</td></tr>
+</table>
+
+<h2 id="appendix">10. 附录：配置清单</h2>
+<table>
+  <tr><th>东西</th><th>位置</th></tr>
+  <tr><td>定时任务</td><td>收单 <code>721000695</code>、接力 <code>721000878</code>、夜间回归 <code>721000879</code>（bench001 创建，@研发助手 721000001）</td></tr>
+  <tr><td>去重记录</td><td><code>/by/.shared/project_-1/.state/byclaw-issue-processed.json</code></td></tr>
+  <tr><td>回归场景库</td><td><code>/by/.shared/project_-1/regression/*.cjs</code>（现有 <code>524-automation-timezone.cjs</code>）</td></tr>
+  <tr><td>回归报告</td><td><code>/by/.shared/project_-1/regression/reports/&lt;日期&gt;.md</code></td></tr>
+  <tr><td>进度文件和运行目录</td><td>研发助手家目录 <code>~/pr-review-runs/</code>（<code>progress-*.md</code>、每个环境一个目录含 <code>state.json</code> 和证据）</td></tr>
+  <tr><td>研发助手的长期记忆</td><td>按「用户 + 项目」保存；已记住大本营受保护、<code>PR_REVIEW_RUNS=~/pr-review-runs</code></td></tr>
+  <tr><td>数据库备份</td><td>CronJob <code>hub-db-backup</code>（03:00 Asia/Shanghai）→ PVC <code>hub-backup</code>（20 GiB ESSD，保留 7 份）</td></tr>
+</table>
+<details>
+<summary>三条定时任务的完整提示词</summary>
+<h3>飞轮·收单与修复（每天 06:00）</h3>
+<div class="box"><button class="copy">复制</button><pre id="p-intake"></pre></div>
+<h3>飞轮·接力（每小时）</h3>
+<div class="box"><button class="copy">复制</button><pre id="p-relay"></pre></div>
+<h3>飞轮·夜间回归（每天 02:00）</h3>
+<div class="box"><button class="copy">复制</button><pre id="p-nightly"></pre></div>
+</details>
+</main>
+</div>
+<script>
+const PROMPTS = {"intake": "【飞轮·收单与修复】扫描 GitHub 仓库 beyonai/ByClaw 的 open issue，每次最多修复 1 个，严格按 byclaw:byclaw-pr-verify-v5 的 SOP A 做。\n开始前先按 byclaw:byclaw-pr-verify-v5 第 0 节准备好环境（工具已装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes 再往下做。\n规则：\n1. 去重记录 /by/.shared/project_-1/.state/byclaw-issue-processed.json（不存在就创建）。每条记录：编号、时间、result（in_progress / fixed / pr_created / skipped / not_reproduced / failed）、PR 链接、原因。\n2. 用 gh 取 open issue（排除 PR），只看编号 >= 524、不在去重记录里、没有关联 open PR 的。按编号从小到大逐个评估：范围小、现象能在页面或接口上看到、能在一个仓库内改完的才接；其余记 skipped 并写原因（不处理，不评论）。\n3. 选中 1 个后立即在去重记录里写 in_progress，并新建 ~/pr-review-runs/progress-<编号>.md 记录进度（SOP A 第几步、run 目录、分支、PR、下一步）；每完成一步更新一次，长时间构建或等待时至少每 30 分钟更新一次。\n4. SOP A：分支环境复现（修复前必须在出问题的那一步失败，否则记 not_reproduced、在 issue 上说明试了什么，然后停）→ evidence --issue 贴复现证据 → 修复并跑模块测试 → 推 fix/<编号>-… 开草稿 PR（Fixes #编号）→ PR 环境跑同一场景 → compare 必须是 fix verified → evidence 贴到 PR。最多尝试 3 轮修复，仍不通过记 failed 并在 PR 上说明卡在哪里。\n5. 通过后把场景另存为 /by/.shared/project_-1/regression/<编号>-<短名>.cjs（顶部注释写清验证什么、前置条件），供夜间回归使用。\n6. 只开草稿 PR，不合并、不转 ready、不推送到别人的分支。所有验证环境用完都要 teardown。研发大本营 [大本营命名空间] 永远不要动。\n7. 每次 Bash 调用控制在 9 分钟以内，build 用 BUILD_WAIT=480 反复执行。\n最后汇报：本次评估了哪些 issue、选了哪个、issue 证据链接、PR 链接、compare 结论、跳过项及原因、耗时。没有可处理的就只回复“无新增可处理 issue”。", "relay": "【飞轮·接力】检查 ~/pr-review-runs/progress-*.md 里没有标记“已完成”的修复或回归任务。\n开始前先按 byclaw:byclaw-pr-verify-v5 第 0 节准备好环境（工具已装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes 再往下做。\n- 如果某个进度文件最后修改时间在 60 分钟以内，说明可能还有会话在做，跳过它。\n- 超过 60 分钟没更新、又没完成的，视为被中断：读进度文件和对应 run 目录的 state.json，按 byclaw:byclaw-pr-verify-v5 从记录的下一步接着做完（规则同「飞轮·收单与修复」：只开草稿 PR、compare 必须 fix verified、用完 teardown、大本营 [大本营命名空间] 永远不要动），并继续按步骤更新进度文件。一次只接一个。\n- 同时运行 pr-review.py list：只有出现在某个进度文件里（本飞轮自己创建）的环境、且该进度文件已标记“已完成”或已超过 6 小时没更新时，才 teardown 它；任何没出现在进度文件里的环境都不要动。\n没有需要接力的就只回复“无需接力”，不要做别的。", "nightly": "【飞轮·夜间回归】用 byclaw:byclaw-pr-verify-v5 在 D0.7.0 最新代码上跑回归场景库 /by/.shared/project_-1/regression/*.cjs。\n开始前先按 byclaw:byclaw-pr-verify-v5 第 0 节准备好环境（工具已装在 ~/.local/bin，先 export PATH=~/.local/bin:$PATH、KUBECONFIG=~/.kube/byclaw-pr.yaml、PR_REVIEW_RUNS=~/pr-review-runs；缺什么再按第 0 节装），确认 kubectl auth can-i create namespace 为 yes 再往下做。\n1. 新建 ~/pr-review-runs/progress-nightly-<日期>.md 记录进度（每步更新，长等待至少每 30 分钟更新一次）。\n注意：每个场景文件顶部注释写了它对应的 issue/PR。跑之前用 gh pr view 看那个 PR 是否已合并进 D0.7.0：没合并的场景本来就会失败，跳过它，在报告里标“待合并”，不要当成回归。\n2. prepare-branch beyonai/ByClaw D0.7.0 --name nightly → build（BUILD_WAIT=480 反复执行）→ deploy → smoke → scenario（baseline）→ 对库里每个场景 scenario <run> <文件> --label nightly。\n3. 失败的场景再跑一次（--label nightly-retry）排除偶发。两次都失败才算回归：先用 gh 查有没有对应的 open issue；没有就写 notes.md（Component / Version or branch / Steps / Expected / Actual / Environment，并注明这是夜间回归发现、上次通过的日期）后用 evidence <run> --new-issue \"<现象>\" --only <场景>@nightly-retry 开 issue。\n4. 结果写到 /by/.shared/project_-1/regression/reports/<日期>.md：提交号、每个场景通过/失败/偶发、新开的 issue 链接、耗时。\n5. teardown 环境（研发大本营 [大本营命名空间] 永远不要动），把进度文件标记“已完成”。\n最后汇报一张结果表。场景库为空时只跑 baseline 并照样汇报。"};
+for (const k of Object.keys(PROMPTS)) { const el = document.getElementById('p-' + k); if (el) el.textContent = PROMPTS[k]; }
+document.querySelectorAll('.copy').forEach(b => b.addEventListener('click', () => {
+  const text = b.parentElement.querySelector('pre').innerText;
+  navigator.clipboard.writeText(text).then(() => { b.textContent = '已复制'; b.classList.add('done'); setTimeout(() => { b.textContent = '复制'; b.classList.remove('done'); }, 1500); });
+}));
+document.querySelectorAll('.steps').forEach(list => {
+  const key = 'flywheel-' + list.dataset.key;
+  const saved = JSON.parse(localStorage.getItem(key) || '[]');
+  list.querySelectorAll('li').forEach((li, i) => {
+    const box = li.querySelector('input');
+    box.checked = !!saved[i]; li.classList.toggle('checked', box.checked);
+    box.addEventListener('change', () => {
+      li.classList.toggle('checked', box.checked);
+      const now = [...list.querySelectorAll('input')].map(x => x.checked);
+      localStorage.setItem(key, JSON.stringify(now));
+    });
+  });
+});
+</script>
+</body>
+</html>
