@@ -55,7 +55,7 @@
   <a href="#pre">1. 先决条件</a>
   <a href="#platform">2. 平台侧（管理员）</a>
   <a href="#account">3. 账号侧</a>
-  <a href="#memory">4. 初始化飞轮技能</a>
+  <a href="#memory">4. 初始化（自动）</a>
   <a href="#check">5. 体检</a>
   <a href="#tasks">6. 定时任务</a>
   <a href="#accept">7. 验收</a>
@@ -106,6 +106,9 @@
   IFS="|" read -r n c d &lt;&lt;&lt; "$l"; gh label create "$n" -R {{REPO}} --color "$c" --description "$d" --force
 done</pre></div>
 
+<h3>2.4.1 <span class="who admin">管理员</span> 验证环境上限</h3>
+<p>飞轮起验证环境前会先数一下带 <code>byclaw.io/flywheel</code> 标签的命名空间，到上限就排队。默认上限 8（云上文件系统配额约 20 个、全员共享）。要改的话，在 claude-pure 工具沙箱规格的环境变量里加 <code>FLYWHEEL_ENV_CAP</code>（新用户初始化时生效）。状态标签名要改，也由管理员统一改各用户配置里的 <code>labels</code>，不按个人改。</p>
+
 <h3>2.5 <span class="who admin">管理员</span> 数据库备份（只有 PR 环境需要）</h3>
 <p>PR 环境的数据库没挂持久盘，所以加一个每天凌晨的备份任务。集群里没有默认存储类，必须显式写 <code>alicloud-disk-essd</code>：</p>
 <div class="box"><button class="copy">复制</button><pre data-tpl>NS={{HUB_NS}}; R={{HUB_RELEASE}}
@@ -147,7 +150,7 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.1 建员工</b>：用 <code>{{ACCOUNT}}</code> 登录，新建个人数字员工「{{EMP_NAME}}」。人设写：「你是研发助手。在 {{REPO}} 上完成研发任务：定位问题，只改必要的文件，运行相关测试，按约定开草稿 PR 并验证。」记下员工 ID，填到参数表里，然后请管理员做 2.2。</span></li>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.2 选模型</b>：员工的默认模型选 2.3 那个 Anthropic 协议模型。注意：定时任务发起的会话不会指定模型，用的就是这里的默认模型。</span></li>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.3 个人参数</b>：在「个人参数」里加两项：<code>GH_TOKEN</code>（GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>（reviewer kubeconfig 的单行 base64，用 <code>base64 -w0 &lt;文件&gt;</code> 生成）。Claude Code 的 Bash 能读到个人参数，只有 <code>ANTHROPIC_*</code>、<code>CLAUDE_*</code> 这类保留名会被过滤掉。</span></li>
-  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.4 装技能</b>：把三个技能包装到这个员工上（在对话左侧资源栏上传 zip，会直接绑定到当前员工）：<code>byclaw-pr-verify-v5</code>（验证环境和证据）、<code>html-artifact</code>（发布网页，看板要用）、<code>byclaw-flywheel</code>（飞轮流程、认领脚本、看板脚本、gh 包装器）。同名技能已存在又没有管理权限时会被拒绝：把 SKILL.md 的 <code>name</code> 和文件夹一起改名（例如 <code>-v2</code>）再传，并把参数表里的技能名改掉。传完让研发助手确认三个技能都能看到，且 <code>BEYOND_TOKEN</code>、<code>BYAI_SERVICE_BASE_URL</code> 存在（只说有没有，不打印值）。</span></li>
+  <li><input type="checkbox"><span><span class="who me">你</span> <b>3.4 装技能</b>：把三个技能包装到这个员工上（在对话左侧资源栏上传 zip，会直接绑定到当前员工）：<code>byclaw-pr-verify-v5</code>（验证环境和证据）、<code>html-artifact</code>（可选：只有想把看板发布成公开网页时才需要；默认看板在百应里登录后查看，用不到它）、<code>byclaw-flywheel</code>（飞轮流程、认领脚本、看板脚本、gh 包装器）。同名技能已存在又没有管理权限时会被拒绝：把 SKILL.md 的 <code>name</code> 和文件夹一起改名（例如 <code>-v2</code>）再传，并把参数表里的技能名改掉。传完让研发助手确认三个技能都能看到，且 <code>BEYOND_TOKEN</code>、<code>BYAI_SERVICE_BASE_URL</code> 存在（只说有没有，不打印值）。</span></li>
   <li><input type="checkbox"><span><span class="who me">你</span> <b>3.5 员工规范</b>：在员工设置里把四栏和欢迎语换成下面的内容（每轮都会进系统提示）。它只写「什么时候用哪个技能」和红线，流程都在 byclaw-flywheel 技能里；用户不用点名技能。</span></li>
 </ul>
 
@@ -168,16 +171,15 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
 <div class="box"><button class="copy">复制</button><pre>你好，我是研发助手(Claude)。修 bug、做功能、验证 PR、看任务看板，直接跟我说就行。</pre></div>
 </details>
 
-<h2 id="memory">4. 初始化飞轮技能（发一条消息）</h2>
-<p><span class="who">研发助手</span> 这是唯一需要点名技能的一次：它会写好本环境的配置、装上 gh 包装器（改动 issue 或 PR 的 gh 命令成功后自动刷新看板）、首次发布任务看板，并把长期记忆精简到只剩环境事实。之后不论人工对话还是定时任务，都不用再点名技能。</p>
-<div class="box"><button class="copy">复制</button><pre data-tpl>初始化研发飞轮技能，做完汇报。不要起验证环境，不要在 GitHub 上发言或改标签，不要输出 board.json 和配置里的任何密钥。
-1. 加载 byclaw-flywheel 技能，找到它的目录，运行：
-   python3 &lt;技能目录&gt;/scripts/fw.py setup --env-id {{ENV_ID}} --repo {{REPO}} --branch {{BRANCH}} --state-dir {{STATE_DIR}} --protected-ns {{HUB_NS}} --pr-skill {{SKILL_SHORT}} --artifact-skill {{ARTIFACT_SHORT}} --public-base {{PUBLIC_BASE}}
-   （受保护命名空间为“无”时去掉 --protected-ns；看板地址本来就能公网访问时去掉 --public-base）
-   然后 export PATH=~/.local/bin:$PATH，运行 fw.py ensure，再运行 gh --version 确认 gh 包装器能正常转给真正的 gh。
-2. 运行 fw.py board --publish 首次发布任务看板，告诉我 publicPreviewUrl。
-3. 长期记忆只记本环境事实：环境短名 {{ENV_ID}}；受保护命名空间 {{HUB_NS}}；飞轮状态目录 {{STATE_DIR}}；凡是研发相关的事先加载 byclaw-flywheel 技能、按技能流程做。不要把流程细节存进记忆。改完把 MEMORY.md 全文贴给我。</pre></div>
-<p>记忆按「用户 + 项目」分开保存：这条消息在不属于任何项目的单聊里发即可。流程不放在记忆里，所以在项目空间里对话也不受影响。</p>
+<h2 id="memory">4. 初始化（第一次对话自动完成）</h2>
+<p><span class="who">研发助手</span> 不用发特殊消息。任何人第一次跟研发助手说研发相关的事，它都会先走技能里的「首次使用」：</p>
+<ol>
+  <li><b>体检</b>（<code>fw.py doctor</code>）：自动装好 kubectl、gh 和 gh 包装器；检查个人参数、集群权限、GitHub 写权限、仓库状态标签、百应接口令牌。缺个人参数会停下并告诉用户去哪里配。</li>
+  <li><b>关注范围</b>：列出仓库已有的标签让用户选（GitHub 搜索语法，如 <code>label:area/fe</code>、<code>assignee:@me</code>），也可以先看全部。</li>
+  <li><b>自动飞轮默认开启</b>：研发助手用沙箱里的 <code>BEYOND_TOKEN</code> 在用户名下建 4 个定时任务，时间按工号错开；用户说不要就不建。</li>
+  <li><b>任务看板</b>：生成一个文件，研发助手在回复里给出，百应显示成文件卡片，<b>只有登录、能看这个会话的人才能打开</b>，没有公开链接。</li>
+</ol>
+<p>配置存在每个用户自己的 <code>~/.byclaw-flywheel/config.json</code>（环境短名 = 工号、关注范围、状态标签名、验证环境上限、定时任务时间）。长期记忆不需要写任何东西。</p>
 
 <h2 id="check">5. 体检</h2>
 <p><span class="who">研发助手</span> 发下面这条消息，每一项都要通过：</p>
@@ -192,16 +194,17 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>pr-review.py list</td><td>列出现有环境，受保护的那个被标出来</td><td>技能没装对，或者技能名对不上</td></tr>
 </table>
 
-<h2 id="tasks">6. 定时任务（四条）</h2>
+<h2 id="tasks">6. 定时任务（初始化时自动建；以下是手动建的后备做法）</h2>
+<div class="note">正常情况下不需要看这一节：初始化时研发助手会自己建好，技能更新了任务模板时也会自动更新。只有在工具沙箱没有 <code>BEYOND_TOKEN</code> 的环境里，才需要按下面的做法手动建。</div>
 <p>四条任务都交给 {{EMP_NAME}}，提示词见下面的折叠块：每条都只有一两句话，让研发助手加载 byclaw-flywheel 并按其中对应的流程做，流程本身只在技能里维护。创建方式二选一：</p>
 <h3>6.1 <span class="who me">你</span> 在界面里建</h3>
 <p>打开「定时任务」→ 新建 → 名称、时间按下表填 → 提示词框里先 @{{EMP_NAME}}，再粘贴对应的提示词。</p>
 <table>
   <tr><th>名称</th><th>时间</th><th>提示词</th></tr>
-  <tr><td>飞轮·收单与修复</td><td>每天 06:00</td><td>见下方「收单」</td></tr>
+  <tr><td>飞轮·收单与修复</td><td>每天 05:30–07:30（按工号错开）</td><td>见下方「收单」</td></tr>
   <tr><td>飞轮·接力</td><td>每 1 小时（实际约每 2 小时一次，见第 9 节）</td><td>见下方「接力」</td></tr>
-  <tr><td>飞轮·夜间回归</td><td>每天 02:00</td><td>见下方「夜间回归」</td></tr>
-  <tr><td>飞轮·晨报</td><td>每天 08:00</td><td>见下方「晨报」</td></tr>
+  <tr><td>飞轮·夜间回归</td><td>每天 01:00–04:00（按工号错开）</td><td>见下方「夜间回归」</td></tr>
+  <tr><td>飞轮·晨报</td><td>每天 08:00–08:30（按工号错开）</td><td>见下方「晨报」</td></tr>
 </table>
 <details><summary>收单提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-intake"></pre></div></details>
 <details><summary>接力提示词</summary><div class="box"><button class="copy">复制</button><pre data-tpl id="tpl-relay"></pre></div></details>
@@ -241,11 +244,12 @@ kubectl -n $NS create job hub-db-backup-first --from=cronjob/hub-db-backup</pre>
   <tr><td>3</td><td>审核人</td><td>审批通过后生成企业副本，<b>员工 ID 是新的</b></td></tr>
   <tr><td>4</td><td>管理员</td><td>把企业副本的 ID 加进 <code>BYAI_ASSISTANT_CONFIG.harnessAssistants</code>（<code>harness: claude-code</code>，<code>defaultSandboxRef: byclaw-tools-claude-pure</code>），再清 Redis 里的缓存（见 2.2）。<b>漏了这一步，同事用到的副本不会走 Claude Code</b></td></tr>
   <tr><td>5</td><td>管理员</td><td>把验证集群的 reviewer kubeconfig（单行 base64）发给要用的同事；仓库里确认 5 个 <code>flywheel:*</code> 标签已建好（2.4）</td></tr>
-  <tr><td>6</td><td>同事</td><td>在「个人参数」里配 <code>GH_TOKEN</code>（自己的 GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>，然后直接跟研发助手说话。第一次会自动生成配置（环境短名 = 自己的工号），缺参数时它会提示，不用看部署文档</td></tr>
-  <tr><td>7</td><td>你</td><td>自动飞轮（四条定时任务）只在<b>一个</b>账号上建，建议用团队服务账号；其他同事用人工飞轮。GitHub 台账是共用的，认领规则保证不会两个人修同一个 issue</td></tr>
+  <tr><td>6</td><td>同事</td><td>在「个人参数」里配 <code>GH_TOKEN</code>（自己的 GitHub 令牌）和 <code>BYCLAW_PR_REVIEW_KUBECONFIG</code>，然后直接跟研发助手说话。第一次会自动体检、问关注范围、建好自己的定时任务、给出看板；缺参数时它会提示，不用看部署文档</td></tr>
+  <tr><td>7</td><td>—</td><td>每个同事各有一套自动飞轮（初始化时默认开启，时间按工号错开，只处理自己关注范围内的 issue）。共用的 GitHub 台账和认领规则保证不会两个人修同一个 issue；验证环境有全员共享的上限</td></tr>
   <tr><td>8</td><td>你</td><td>以后改技能或员工规范：在你自己的个人员工上改好、验证，再在卡片上点「发布更新」，审核通过后企业副本整体替换</td></tr>
 </table>
-<p>每个同事各有自己的家目录、进度文件、看板（同一份 GitHub 台账，各自的看板链接）和回归库。回归库要团队共享的话，建议放进代码仓库（待定）。</p>
+<p>每个同事各有自己的家目录、配置、进度文件、看板和回归库，共用一份 GitHub 台账。回归库要团队共享的话，建议放进代码仓库（待定）。</p>
+<div class="warn">同一个技能名在一个企业里只能有一份：同事没法各自再上传一份同名的 <code>byclaw-flywheel</code>（会提示「已存在，您无管理权限」）。所以给同事用只能走第 2 步的企业发布，大家共用发布出来的 <code>…_企业</code> 技能；技能和员工规范都按名字前缀找技能，不受改名影响。</div>
 
 <h2 id="issues">9. 已知问题（2026-12-17）</h2>
 <table>
@@ -281,10 +285,10 @@ const PARAMS = [
   ['PG_IMAGE', '带 pg_dump 的镜像（2.4 用）', '<镜像仓库>/byclaw/pr-seed:20261202'],
 ];
 const T = {
-"intake": "【飞轮·收单与修复】加载 byclaw-flywheel 技能，先按它第 0 节准备好环境（fw.py ensure），再按第 7 节「收单」流程做一次（认领时 --mode 自动），只处理 1 个 issue。没有可修的就只回复“无待修 issue”。最后按技能要求打卡、刷新看板，汇报处理结果和链接。",
-"relay": "【飞轮·接力】加载 byclaw-flywheel 技能，先按它第 0 节准备好环境（fw.py ensure），再按第 7 节「接力」流程推进一件事（归属为「对话」的活一律不碰）。都没有就刷新看板并只回复“无需接力”。",
-"nightly": "【飞轮·夜间回归】加载 byclaw-flywheel 技能，先按它第 0 节准备好环境（fw.py ensure），再按第 7 节「夜间回归」流程跑一次。新发现的回归开 issue 但不加 flywheel:queued。最后按技能要求打卡、刷新看板，汇报一张结果表。",
-"digest": "【飞轮·晨报】加载 byclaw-flywheel 技能，先按它第 0 节准备好环境（fw.py ensure），再按第 7 节「晨报」流程写今天的晨报（只读，不改 GitHub）。开头一句话说今天最需要用户做的一件事，并附看板链接；最后打卡并刷新看板。"
+"intake": "【飞轮·收单】加载名字以 byclaw-flywheel 开头的技能，先运行它第 0 节的 fw.py ensure，再按第 7 节「收单」流程做一次。认领时用 --mode 自动；只处理我关注范围内的事（fw.py queue）。最后按技能要求打卡、刷新看板，用一两句话汇报结果，并附上看板链接。（飞轮任务模板 v4）",
+"relay": "【飞轮·接力】加载名字以 byclaw-flywheel 开头的技能，先运行它第 0 节的 fw.py ensure，再按第 7 节「接力」流程做一次。认领时用 --mode 自动；只处理我关注范围内的事（fw.py queue）。最后按技能要求打卡、刷新看板，用一两句话汇报结果，并附上看板链接。（飞轮任务模板 v4）",
+"nightly": "【飞轮·夜间回归】加载名字以 byclaw-flywheel 开头的技能，先运行它第 0 节的 fw.py ensure，再按第 7 节「夜间回归」流程做一次。认领时用 --mode 自动；只处理我关注范围内的事（fw.py queue）。最后按技能要求打卡、刷新看板，用一两句话汇报结果，并附上看板链接。（飞轮任务模板 v4）",
+"digest": "【飞轮·晨报】加载名字以 byclaw-flywheel 开头的技能，先运行它第 0 节的 fw.py ensure，再按第 7 节「晨报」流程做一次。认领时用 --mode 自动；只处理我关注范围内的事（fw.py queue）。最后按技能要求打卡、刷新看板，用一两句话汇报结果，并附上看板链接。（飞轮任务模板 v4）"
 };
 T.script = `// flywheel-tasks.mjs — 以 ACCOUNT 身份创建或更新四条飞轮定时任务（Node 18+，无依赖）
 // 用法：BE=<…/byaiService> ACCOUNT=<账号> PASSWORD=<密码> node flywheel-tasks.mjs
